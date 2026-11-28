@@ -1,9 +1,12 @@
 [
+  "NotoSansTC-OFL.txt",
   "challenger-92273f45dfc204fa.svg",
   "champion-8817d4c32246aa15.webp",
   "cloud-config.json",
+  "fishduel-3f3eaa68ecb221f2.pck",
   "fishduel-b065c70821f63239.pck",
   "fishduel-cloud-021f8f50d54737cb.js",
+  "fishduel-cloud-cd9932672dfff3d5.js",
   "fishduel-social-2a7090d450001edf.js",
   "index.apple-touch-icon.png",
   "index.audio.position.worklet.js",
@@ -13,7 +16,6 @@
   "index.js",
   "index.png",
   "index.wasm",
-  "NotoSansTC-OFL.txt",
   "site.webmanifest",
   "wordmark-5d60ad6e1f531c93.svg"
 ]
