@@ -83,11 +83,44 @@
     #entry-audio output { color:#8cddcf; font-variant-numeric:tabular-nums; }
     #entry-audio input[type=range] { grid-column:1 / -1; width:100%; margin:0; height:44px; }
     #entry #entry-back { border-radius:8px; }
-    #entry #entry-language { position: absolute; top: 8px; left: 8px; width: auto; z-index: 2; }
+    #entry #entry-language { position:absolute; top:8px; left:8px; z-index:2; display:flex; align-items:center; gap:8px; min-height:48px; padding:0 10px; border:1px solid #324d59; border-radius:4px; background:#142833; }
+    #entry-language span { color:#b6c6d3; font-size:.85rem; }
+    #entry-language select { font:inherit; color:inherit; background:#142833; color-scheme:dark; border:0; min-height:46px; cursor:pointer; }
     html[lang=en] .brand { display:block; font-size:clamp(24px,6vw,40px); letter-spacing:.05em; color:#f5e8ce; }
     html[lang=en] h1 img { width: min(48%, 125px); margin: auto; }
   </style>
   <style>
+    #report-dialog { width:min(30rem,calc(100% - 24px)); max-height:90dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; }
+    #report-dialog::backdrop { background:#06121bc9; }
+    #report-dialog form,#report-dialog label { display:grid; gap:8px; }
+    #report-dialog form { gap:16px; }
+    #report-dialog h2,#report-dialog p { margin:0; }
+    #report-dialog textarea,#report-dialog input { font:inherit; max-width:100%; }
+    #report-dialog textarea { width:100%; min-height:6em; background:#091c25; color:inherit; padding:8px; }
+    #report-dialog button { min-height:44px; }
+    :is(#announcements-dialog,#report-inbox) { box-sizing:border-box; width:min(36rem,calc(100% - 24px)); max-height:86dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; padding:clamp(12px,4vw,24px); }
+    :is(#announcements-dialog,#report-inbox)::backdrop { background:#06121bc9; }
+    :is(#announcements-dialog,#report-inbox) header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    :is(#announcements-dialog,#report-inbox) h2, :is(#announcements-dialog,#report-inbox) h3 { margin:0; overflow-wrap:anywhere; }
+    :is(#announcements-dialog,#report-inbox) article { padding:14px 0; border-top:1px solid #38515a; }
+    :is(#announcements-dialog,#report-inbox) article p { white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 0; }
+    :is(#announcements-dialog,#report-inbox) time { color:#b6c6d3; font-size:.85rem; }
+    :is(#announcements-dialog,#report-inbox) label { display:grid; gap:4px; margin:10px 0; }
+    :is(#announcements-dialog,#report-inbox) input, :is(#announcements-dialog,#report-inbox) textarea, :is(#announcements-dialog,#report-inbox) select { box-sizing:border-box; width:100%; font:inherit; color:inherit; background:#091c25; padding:8px; border:1px solid #52717a; border-radius:4px; color-scheme:dark; }
+    :is(#announcements-dialog,#report-inbox) textarea { min-height:100px; resize:vertical; }
+    :is(#announcements-dialog,#report-inbox) button { min-height:44px; }
+    #report-inbox nav { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+    #report-inbox [aria-pressed="true"] { border-color:#dfb879; }
+    #inbox-list button { display:block; width:100%; text-align:start; margin:6px 0; overflow-wrap:anywhere; }
+    #inbox-list small { display:block; color:#b6c6d3; margin-top:4px; }
+    #inbox-detail p { white-space:pre-wrap; overflow-wrap:anywhere; }
+    #inbox-image { display:block; max-width:100%; margin:8px auto; }
+    #inbox-zoom:not([hidden]) { width:100%; }
+    #inbox-zoom.enlarged { overflow:auto; max-height:58dvh; touch-action:pan-x pan-y; }
+    #inbox-zoom.enlarged img { max-width:none; width:180%; }
+    #announcement-save { background:#ff946f; color:#101c2b; }
+    #entry-announcements { margin-top:8px; }
+    #report-send { background:#ff946f; color:#101c2b; }
     #social-panel { width:min(36rem,calc(100% - 16px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); background:#101c2b; color:#f5f0e6; border:1px solid #415c70; border-radius:14px; padding:0; }
     #social-panel[open] { display:flex; flex-direction:column; }
     #social-panel::backdrop { background:#06121bc9; }
@@ -113,6 +146,7 @@
     .social-row input:not([type=checkbox]) { flex:1 1 6rem; }
     #social-panel .social-id { font:700 1.15rem ui-monospace, monospace; letter-spacing:.06em; flex:1; }
     #social-panel .social-stat { display:grid; grid-template-columns:3em minmax(0,1fr) 3ch; gap:8px; align-items:center; }
+    html[lang="en"] #social-panel .social-stat { grid-template-columns:5.5em minmax(0,1fr) 3ch; }
     #social-panel progress { appearance:none; width:100%; height:8px; border:0; border-radius:5px; overflow:hidden; background:#101c2b; }
     #social-panel progress::-webkit-progress-bar { background:#101c2b; }
     #social-panel progress::-webkit-progress-value { background:var(--stat); }
@@ -121,6 +155,53 @@
   </style>
 </head>
 <body>
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-eb27b2476b3bf749.pck">
+    <form id="report-form">
+      <h2 id="report-title" data-report-label="回報問題"></h2>
+      <p id="report-context"></p>
+      <label><span data-report-label="遇到什麼問題？"></span><textarea id="report-message" required maxlength="1200"></textarea></label>
+      <label><span data-report-label="附上截圖（選填）"></span><input id="report-image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <p id="report-result" role="status"></p>
+      <button id="report-send" data-report-label="送出回報"></button>
+      <button type="button" id="report-close" data-report-label="關閉"></button>
+    </form>
+  </dialog>
+  <dialog id="report-inbox" aria-labelledby="inbox-title">
+    <header><h2 id="inbox-title" data-inbox-text="問題回報"></h2><button type="button" id="inbox-close" data-inbox-text="關閉"></button></header>
+    <p id="inbox-status" role="status"></p>
+    <nav id="inbox-tabs">
+      <button type="button" id="inbox-pending" data-inbox-text="待處理"></button>
+      <button type="button" id="inbox-resolved" data-inbox-text="已處理"></button>
+    </nav>
+    <div id="inbox-list"></div>
+    <button type="button" id="inbox-more" data-inbox-text="載入更多" hidden></button>
+    <article id="inbox-detail" hidden>
+      <button type="button" id="inbox-back" data-inbox-text="返回清單"></button>
+      <p id="inbox-meta"></p>
+      <p id="inbox-description"></p>
+      <button type="button" id="inbox-zoom" hidden><span id="inbox-zoom-label"></span><img id="inbox-image" alt=""></button>
+      <button type="button" id="inbox-change"></button>
+    </article>
+  </dialog>
+  <dialog id="announcements-dialog" aria-labelledby="announcements-title">
+    <header><h2 id="announcements-title"></h2><button id="announcements-close" type="button" data-announcement-label="關閉">關閉</button></header>
+    <p id="announcements-status" role="status"></p>
+    <button type="button" id="announcements-retry" data-announcement-label="重試" hidden>重試</button>
+    <div id="announcements-list"></div>
+    <form id="announcement-editor" hidden>
+      <label><span data-announcement-label="選擇公告">選擇公告</span><select id="announcement-select"></select></label>
+      <label><span data-announcement-label="標題">標題</span><input name="title" required maxlength="100"></label>
+      <label><span data-announcement-label="內容">內容</span><textarea name="body" required maxlength="4000"></textarea></label>
+      <label><span data-announcement-label="英文標題（選填）">英文標題（選填）</span><input name="title_en" maxlength="100"></label>
+      <label><span data-announcement-label="英文內容（選填）">英文內容（選填）</span><textarea name="body_en" maxlength="4000"></textarea></label>
+      <label><span data-announcement-label="狀態">狀態</span><select name="state">
+        <option value="draft" data-announcement-label="草稿">草稿</option>
+        <option value="published" data-announcement-label="已發布">已發布</option>
+        <option value="archived" data-announcement-label="已下架">已下架</option>
+      </select></label>
+      <button type="submit" id="announcement-save" data-announcement-label="儲存公告">儲存公告</button>
+    </form>
+  </dialog>
   <main>
     <section id="entry">
       <span class="version">v0.1.1</span>
@@ -133,9 +214,9 @@
         <label class="volume" for="master_volume"><span>總音量</span><output aria-hidden="true">80%</output><input type="range" id="master_volume" min="0" max="100" value="80"></label>
         <label class="volume" for="music_volume"><span>背景音樂</span><output aria-hidden="true">65%</output><input type="range" id="music_volume" min="0" max="100" value="65"></label>
         <label class="volume" for="sfx_volume"><span>音效</span><output aria-hidden="true">85%</output><input type="range" id="sfx_volume" min="0" max="100" value="85"></label>
-        </div><button type="button" id="entry-back">返回</button></div></div>
+        </div><button type="button" id="entry-report">回報問題</button><button type="button" id="entry-back">返回</button></div></div>
       </section>
-      <button id="entry-language" type="button" aria-label="Language / 語言">English</button>
+      <label id="entry-language"><span>語言</span><select id="entry-language-quick"><option value="zh_TW">繁體中文</option><option value="en" lang="en">English</option></select></label>
       <div id="entry-content">
       <div class="poster" aria-hidden="true"></div>
       <div class="menu">
@@ -150,6 +231,8 @@
       <p id="guest-note" hidden>試玩進度只存在此瀏覽器。清除瀏覽器資料可能遺失進度。</p>
       <button id="switch-account" hidden>切換 Google 帳號</button>
       <button id="retry" hidden>重新載入</button>
+      <button type="button" id="entry-announcements">公告</button>
+      <button type="button" id="entry-announcement-admin" hidden>公告管理</button>
     </div>
       </div>
     </section>
@@ -164,6 +247,118 @@
   <script>
     (() => {
       const english = {
+        "追獵": "Pursuit",
+        "裂甲重咬": "Armor Breaker",
+        "猛衝": "Rush",
+        "急轉": "Quick Turn",
+        "掠影": "Sideswipe",
+        "脫離": "Breakaway",
+        "連咬": "Double Bite",
+        "反擊": "Counterbite",
+        "甩尾": "Tail Sweep",
+        "穩身": "Steady",
+        "架勢": "Guard",
+        "聚能咬": "Charge Bite",
+        "蓄能架勢": "Charge Guard",
+        "破綻突襲": "Opening Strike",
+        "咬尾追身": "Tail Chase",
+        "巨顎鉗殺": "Crusher Jaws",
+        "查看分享碼邀請": "View referral invitation",
+        "處理中…": "Working…",
+        "找不到這組分享碼。": "Referral code not found.",
+        "請輸入其他玩家的分享碼。": "Enter another player’s referral code.",
+        "這個帳號已使用過分享碼。": "This account has already used a referral code.",
+        "找不到這位玩家，請核對好友 ID。": "Player not found. Check the friend ID.",
+        "這是你自己的 ID。": "That’s your own ID.",
+        "本小時邀請已達上限，請稍後再試。": "You’ve reached the hourly invitation limit. Try again later.",
+        "好友狀態已變更，請重新整理。": "Friend status has changed. Refresh to see the latest.",
+        "連線失敗或服務暫未開放，請稍後再試。": "Couldn’t connect. Try again later.",
+        "重試連線": "Retry",
+        "使用 Google 登入即可取得好友 ID。訪客進度保存在這台裝置，清除瀏覽器資料可能會遺失。": "Sign in with Google to get a friend ID. Guest progress is stored on this device and can be lost if browser data is cleared.",
+        "啟用訪客好友 ID 後即可加好友。清除瀏覽器資料可能失去這個帳號。": "Enable a guest friend ID to add friends. Clearing browser data may erase this guest account.",
+        "啟用訪客好友 ID": "Enable guest friend ID",
+        "目前訪客進度保存在這台裝置。使用 Google 登入即可取得好友 ID。": "Guest progress is saved on this device. Sign in with Google to get a friend ID.",
+        "名單": "Friends",
+        "邀請": "Invites",
+        "加好友": "Add friend",
+        "代表魚": "Featured fish",
+        "分享碼": "Referral code",
+        "我的好友 ID": "My friend ID",
+        "複製 ID": "Copy ID",
+        "已複製好友 ID": "Friend ID copied",
+        "請長按或選取上方 ID 複製。": "Press and hold or select the ID above to copy it.",
+        "搜尋玩家": "Find a player",
+        "輸入好友 ID": "Enter a friend ID",
+        "搜尋": "Search",
+        "已是好友": "Already friends",
+        "已有邀請": "Invite pending",
+        "發送邀請": "Send invite",
+        "已送出邀請": "Invite sent",
+        "分享碼邀請": "Referral invitation",
+        "使用 Google 登入後，即可查看並確認分享碼。": "Sign in with Google to review and confirm a referral.",
+        "朋友贏得「初游練習」，兩人各拿 300 金幣；再贏「新手盃」，各拿 900。": "You both earn 300 coins when your friend wins First Swim and another 900 each when they win the Rookie Cup.",
+        "分享邀請連結": "Share invite link",
+        "我的魚最強": "My Fish King",
+        "來一起養魚，首勝和新手盃合計各拿 1,200 金幣！": "Raise fish with me! Win First Swim and the Rookie Cup and we’ll each earn 1,200 coins.",
+        "已複製邀請連結": "Invite link copied",
+        "請複製邀請連結": "Copy the invite link.",
+        "輸入朋友的分享碼，查看邀請人後再確認。每個帳號只能使用一次。完成兩場指定首勝，你和朋友各拿 1,200 金幣。": "Enter a friend’s code, check who invited you, then confirm. Each account can use one code. Win both listed matches for the first time to earn 1,200 coins each.",
+        "輸入朋友的分享碼": "Enter a friend’s referral code",
+        "查看邀請": "Review invitation",
+        "確認使用分享碼": "Confirm referral",
+        "已接受邀請": "Invitation accepted",
+        "收到的邀請": "Received invitations",
+        "目前沒有收到邀請": "No incoming invitations",
+        "已送出": "Sent",
+        "沒有待回覆邀請": "No invitations awaiting a reply",
+        "接受": "Accept",
+        "已成為好友": "You’re now friends",
+        "拒絕": "Decline",
+        "已拒絕邀請": "Invitation declined",
+        "取消邀請": "Cancel invite",
+        "已取消邀請": "Invitation cancelled",
+        "重新整理": "Refresh",
+        "還沒有好友。用好友 ID 找到一起養魚的朋友吧。": "No friends yet. Use a friend ID to find other players.",
+        "新增好友": "Add a friend",
+        "尚未設定代表魚": "No featured fish yet",
+        "查看約戰": "View challenge",
+        "前往應戰": "Respond to challenge",
+        "邀請對戰": "Invite to battle",
+        "返回名單": "Back to friends",
+        "力量": "Power",
+        "耐久": "Endurance",
+        "機動": "Agility",
+        "必殺": "Special",
+        "尚無技能": "No skills yet",
+        "這位好友只公開了代表魚的名稱。": "This friend shares only their fish’s name.",
+        "完成並保存一條同種魚的育成後，就能與牠配對。": "Finish training a fish of the same species and save its results to breed with this fish.",
+        "與這條魚配對": "Breed with this fish",
+        "刪除好友": "Remove friend",
+        "已刪除好友": "Friend removed",
+        "我的代表魚": "My featured fish",
+        "不展示代表魚": "No featured fish",
+        "好友可查看屬性與技能": "Share stats and skills with friends",
+        "開放好友配對": "Allow breeding with friends",
+        "好友可查看魚像、魚色、體型及成長強項。孩子由好友帶回，成功配對可得 10 金幣；每對好友每日限領一次，每日最多 30 金幣。": "Friends can see the portrait, color, size and growth traits. They keep the offspring. You can earn 10 coins per successful pairing, once per friend each day, up to 30 coins daily.",
+        "請先從上方名單選一條已完成育成的代表魚。": "Select a trained fish from the list above first.",
+        "最近好友配對": "Recent breeding with friends",
+        "你的代表魚": "your featured fish",
+        "儲存": "Save",
+        "代表魚設定已儲存": "Featured fish settings saved",
+        "清除瀏覽器資料可能失去訪客帳號。": "Clearing browser data may erase your guest account.",
+        "綁定 Google": "Link Google account",
+        "好友": "Friends",
+        "好友功能": "Friends menu",
+        "返回魚缸": "Back to Tank",
+        "已使用分享碼，已入帳 {0}／1,200 金幣。": "Referral confirmed • {0}/1,200 coins received.",
+        "邀請人：{0}。每個帳號只能使用一次。": "Invited by {0}. Each account can use one code.",
+        "將「{0}」從好友名單移除？": "Remove {0} from your friends?",
+        "我的好友 · {0}": "My friends • {0}",
+        "技能　{0}": "Skills: {0}",
+        "{0}（目前的代表魚）": "{0} (current featured fish)",
+        "{0} 選了{1}，誕生了 {2} 條小魚　＋{3} 金幣": "{0} chose {1} for breeding. {2} offspring • +{3} coins",
+        "{0} 選了{1}，誕生了{2}　＋{3} 金幣": "{0} chose {1} for breeding. Offspring: {2} • +{3} coins",
+        "上次好友配對正在確認，請重新載入。": "Your previous breeding request is being confirmed. Reload to continue.",
         "立即試玩": "Play as Guest",
         "切換帳號": "Switch Account",
         "設定": "Settings",
@@ -213,11 +408,64 @@
         "正在載入遊戲…": "Loading game…",
         "無法啟動遊戲，請重新載入。": "Couldn't start the game. Please reload.",
         "暫時無法連接登入服務，仍可在此瀏覽器試玩。": "Sign-in is unavailable. You can still play as a guest.",
-        "無法讀取雲端存檔，請重新載入。": "Couldn't read your cloud save. Please reload."
+        "無法讀取雲端存檔，請重新載入。": "Couldn't read your cloud save. Please reload.",
+        "要捨棄這個瀏覽器尚未同步的進度，並載入雲端存檔嗎？": "Discard unsynced progress in this browser and load your cloud save?",
+        "這個瀏覽器還有進度尚未同步。確定要登出嗎？": "This browser has unsynced progress. Sign out anyway?",
+        "要重置目前登入帳號的魚隻與遊戲進度嗎？": "Reset the fish and progress on your signed-in account?",
+        "這只會重置你自己的存檔。輸入「重置」並確認，重新開始遊戲。": "This resets your own save. Type RESET to confirm and start over.",
+        "回報問題": "Report a Problem",
+        "關閉": "Close",
+        "遇到什麼問題？": "What went wrong?",
+        "附上截圖（選填）": "Attach a screenshot (optional)",
+        "公告": "Announcements",
+        "公告管理": "Manage Announcements",
+        "重試": "Retry",
+        "選擇公告": "Select an announcement",
+        "標題": "Title",
+        "內容": "Body",
+        "英文標題（選填）": "English title (optional)",
+        "英文內容（選填）": "English body (optional)",
+        "狀態": "Status",
+        "草稿": "Draft",
+        "已發布": "Published",
+        "已下架": "Archived",
+        "儲存公告": "Save announcement",
+        "新增公告": "New announcement",
+        "問題回報": "Problem Reports",
+        "待處理": "Pending",
+        "已處理": "Resolved",
+        "載入更多": "Load more",
+        "返回清單": "Back to list",
+        "正在載入回報…": "Loading reports\u2026",
+        "未讀": "Unread",
+        "這裡目前沒有回報。": "No reports here yet.",
+        "暫時無法載入回報。": "Could not load reports.",
+        "暫時無法更新回報。": "Could not update the report.",
+        "重新開啟": "Reopen",
+        "標記已處理": "Mark resolved",
+        "放大截圖": "Enlarge screenshot",
+        "縮小截圖": "Shrink screenshot",
+        "正在載入公告…": "Loading announcements\u2026",
+        "目前沒有公告。": "No announcements yet.",
+        "暫時無法載入公告。": "Could not load announcements.",
+        "請同時填寫英文標題與內容。": "Enter both the English title and body.",
+        "有未儲存的變更，要放棄嗎？": "Discard unsaved changes?",
+        "公告已儲存。": "Announcement saved.",
+        "正在儲存公告…": "Saving announcement\u2026",
+        "公告已被更新。請先複製你的修改，再重新載入。": "This announcement has changed. Copy your edits before reloading.",
+        "暫時無法儲存公告，請重試。": "Could not save the announcement. Please retry.",
+        "送出回報": "Send report",
+        "已收到你的回報。": "Your report has been received.",
+        "正在送出…": "Sending…",
+        "暫時無法送出，請重試。": "Couldn't send your report. Please retry.",
+        "請稍後再回報。": "Report limit reached. Please try again later.",
+        "請選擇 8 MB 以內的 JPG、PNG 或 WebP 圖片。": "Choose a JPG, PNG or WebP image up to 8 MB.",
+        "繼續帳號進度": "Continue account progress",
+        "重置": "RESET"
 };
       const key = "fishDuelLanguage";
       const entry = document.getElementById("entry");
-      const toggle = document.getElementById("entry-language");
+      const languageSelects = [document.getElementById("entry-language-quick"), document.getElementById("entry-language-select")];
       let locale;
       try { locale = localStorage.getItem(key); } catch {}
       if (!["en", "zh_TW"].includes(locale)) {
@@ -235,8 +483,7 @@
       function render() {
         document.documentElement.lang = locale === "en" ? "en" : "zh-Hant";
         document.title = locale === "en" ? "My Fish King" : "我的魚最強 · My Fish King";
-        toggle.textContent = locale === "en" ? "繁體中文" : "English";
-        document.getElementById("entry-language-select").value = locale;
+        for (const select of languageSelects) select.value = locale;
         for (const {node, source} of labels) node.textContent = translated(source);
         for (const [element, source] of dynamic) {
           if (element.isConnected) element.textContent = translated(source);
@@ -247,6 +494,7 @@
         }
       }
       window.fishDuelLanguage = {
+        translate: translated,
         read: () => locale,
         write(value) {
           locale = value === "en" ? "en" : "zh_TW";
@@ -258,8 +506,9 @@
           element.textContent = translated(source);
         }
       };
-      document.getElementById("entry-language-select").onchange = event => window.fishDuelLanguage.write(event.target.value);
-      toggle.onclick = () => window.fishDuelLanguage.write(locale === "en" ? "zh_TW" : "en");
+      for (const select of languageSelects) {
+        select.onchange = event => window.fishDuelLanguage.write(event.target.value);
+      }
       render();
     })();
   </script>
@@ -311,8 +560,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-ba22389461216d3d.pck":23206948,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-ba22389461216d3d.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-eb27b2476b3bf749.pck":23248200,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-eb27b2476b3bf749.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -526,8 +775,8 @@
     <nav aria-label="好友功能" hidden></nav>
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
-  <script src="./fishduel-social-2a7090d450001edf.js"></script>
-  <script type="module" src="./fishduel-cloud-cd9932672dfff3d5.js"></script>
+  <script src="./fishduel-social-0dd494777a2b017e.js"></script>
+  <script type="module" src="./fishduel-cloud-a78eebf4718f87f6.js"></script>
 </body>
 </html>
 

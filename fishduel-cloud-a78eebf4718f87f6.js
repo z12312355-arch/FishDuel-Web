@@ -1,0 +1,1487 @@
+const element = (id) => document.getElementById(id);
+const message = element("message");
+const status = element("save-state");
+const signIn = element("sign-in");
+const switchAccount = element("switch-account");
+const enterGame = element("enter-game");
+const retry = element("retry");
+const guestPlay = element("guest-play");
+const guestImport = element("guest-import");
+const guestSkip = element("guest-skip");
+const guestNote = element("guest-note");
+const productionSite = "https://myfishking.vercel.app/";
+const legacyOrigin = "https://z12312355-arch.github.io";
+const inviteKey = "fishduel-friend-invite";
+const authStorageKey = "fishduel-google-session";
+const inviteCode = new URL(location.href).searchParams.get("duel")?.toUpperCase();
+const hasInvite = /^[0-9A-F]{10}$/.test(inviteCode || "");
+const guestKey = "fishduel-guest-save";
+const guestLock = "fishduel-play-guest";
+const saveLimit = 2097152;
+let connecting;
+retry.onclick = () => location.reload();
+window.addEventListener("pageshow", event => {
+  if (event.persisted) location.reload();
+});
+
+function entryText(target, source) {
+  if (window.fishDuelLanguage) window.fishDuelLanguage.setText(target, source);
+  else target.textContent = source;
+}
+
+function dialogText(source) {
+  return window.fishDuelLanguage?.translate?.(source) ?? source;
+}
+
+function saveWarning(text) {
+  entryText(status, text);
+  status.hidden = false;
+}
+
+window.installFishDuelSocial?.(connectAuth, googleLogin);
+
+const reportScreens = {
+    title_scene:["封面","Title"], aquarium:["魚缸","Tank"], fishing_scene:["碼頭","Pier"],
+    raising_scene:["育成","Training"], my_fish_scene:["我的魚","My Fish"],
+    breeding_scene:["配對","Breeding"], competition_scene:["比賽","Competition"],
+    battle_scene:["對戰","Battle"], friend_lobby:["玩家對戰","Player Battles"],
+    club_guide:["指南","Guide"], club_guide_index:["指南","Guide"], settings:["設定","Settings"]
+  };
+
+function installProblemReports() {
+  const dialog = element("report-dialog");
+  if (!dialog) return;
+  const form = element("report-form");
+  const messageBox = element("report-message"), file = element("report-image");
+  const send = element("report-send"), close = element("report-close");
+  const result = element("report-result");
+  let screen, locale, operation, browserId, sending = false, sent = false;
+  const version = dialog.dataset.version + "." + dialog.dataset.build.replace(/^fishduel-|\.pck$/g, "");
+  function open(location) {
+    if (dialog.open) return;
+    if (sent || screen !== location) {
+      form.reset();
+      operation = null;
+    }
+    sent = false;
+    screen = location;
+    locale = window.fishDuelLanguage.read();
+    for (const label of dialog.querySelectorAll("[data-report-label]")) entryText(label, label.dataset.reportLabel);
+    const name = (reportScreens[screen] || reportScreens.settings)[Number(locale === "en")];
+    element("report-context").textContent = [name, dialog.dataset.version, locale === "en" ? "English" : "繁體中文"].join(" · ");
+    result.textContent = "";
+    messageBox.disabled = file.disabled = send.disabled = false;
+    dialog.showModal();
+  }
+  async function encodeScreenshot(source) {
+    if (!source) return null;
+    if (source.size > 8 * 1024 * 1024 || !["image/jpeg","image/png","image/webp"].includes(source.type)) throw Error("image");
+    const picture = new Image();
+    const url = URL.createObjectURL(source);
+    try {
+      picture.src = url;
+      await picture.decode();
+      const scale = Math.min(1, 900 / Math.max(picture.width, picture.height));
+      const canvas = document.createElement("canvas");
+      for (const factor of [1, 0.7, 0.5]) {
+        canvas.width = Math.max(1, Math.round(picture.width * scale * factor));
+        canvas.height = Math.max(1, Math.round(picture.height * scale * factor));
+        canvas.getContext("2d").drawImage(picture, 0, 0, canvas.width, canvas.height);
+        const jpeg = canvas.toDataURL("image/jpeg", 0.75).split(",")[1];
+        if (jpeg && jpeg.length <= 180000) return jpeg;
+      }
+    } catch { /* Report an unreadable attachment and keep the draft. */ }
+    finally { URL.revokeObjectURL(url); }
+    throw Error("image");
+  }
+  form.addEventListener("input", () => { operation = null; messageBox.setCustomValidity(""); });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (sending || sent) return;
+    if (!messageBox.value.trim()) {
+      messageBox.setCustomValidity(dialogText("遇到什麼問題？"));
+      messageBox.reportValidity();
+      return;
+    }
+    sending = send.disabled = close.disabled = messageBox.disabled = file.disabled = true;
+    entryText(result, "正在送出…");
+    try {
+      operation ||= crypto.randomUUID();
+      if (!browserId) {
+        browserId = localStorage.getItem("fishduel-report-browser") || crypto.randomUUID();
+        localStorage.setItem("fishduel-report-browser",browserId);
+      }
+      const screenshot = await encodeScreenshot(file.files[0]);
+      const {client} = await connectAuth();
+      const {data,error} = await client.rpc("fishduel_report_problem", {
+        operation_id:operation, browser_id:browserId, game_version:version, game_screen:screen,
+        game_locale:locale, message:messageBox.value.trim(), jpeg_base64:screenshot
+      }).abortSignal(AbortSignal.timeout(15000));
+      if (error || data !== true) throw Error(error?.message || "unavailable");
+      sent = true;
+      entryText(result, "已收到你的回報。");
+      close.disabled = false;
+      close.focus();
+    } catch (error) {
+      entryText(result, error.message === "image" ? "請選擇 8 MB 以內的 JPG、PNG 或 WebP 圖片。" :
+        error.message === "report_limit" ? "請稍後再回報。" : "暫時無法送出，請重試。");
+    } finally {
+      sending = close.disabled = false;
+      messageBox.disabled = file.disabled = send.disabled = sent;
+    }
+  };
+  dialog.oncancel = e => { if (sending) e.preventDefault(); };
+  close.onclick = () => dialog.close();
+  element("entry-report").onclick = () => open("title_scene");
+  window.fishDuelReports = {open};
+}
+installProblemReports();
+
+function installReportInbox() {
+  const dialog = element("report-inbox");
+  if (!dialog) return;
+  const list = element("inbox-list");
+  const detail = element("inbox-detail");
+  const tabs = element("inbox-tabs");
+  const more = element("inbox-more");
+  const status = element("inbox-status");
+  const zoom = element("inbox-zoom");
+  const image = element("inbox-image");
+  const change = element("inbox-change");
+  let generation = 0, resolved = false, cursor = null;
+
+  async function request(inbox_action, report_id = null, showResolved = false) {
+    const {client} = await connectAuth();
+    const {data, error} = await client.rpc("fishduel_admin_report_inbox", {
+      inbox_action, report_id, resolved: showResolved
+    }).abortSignal(AbortSignal.timeout(8000));
+    if (error) throw error;
+    return data;
+  }
+
+  function refreshCount(callback) {
+    request("count").then(count => callback(Number(count))).catch(() => {});
+  }
+
+  function meta(report) {
+    const english = window.fishDuelLanguage.read() === "en";
+    const locale = english ? "en" : "zh-TW";
+    const screen = Object.hasOwn(reportScreens, report.screen) ? reportScreens[report.screen] : [report.screen, report.screen];
+    const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(report.created_at)) / 60000));
+    const when = minutes < 60
+      ? new Intl.RelativeTimeFormat(locale, {numeric:"auto"}).format(-minutes, "minute")
+      : new Intl.DateTimeFormat(locale, {dateStyle:"short", timeStyle:"short"}).format(new Date(report.created_at));
+    return [screen[Number(english)], report.locale === "en" ? "English" : "繁體中文", when].join(" · ");
+  }
+
+  async function load(append = false) {
+    const current = ++generation;
+    if (!append) {
+      cursor = null;
+      list.replaceChildren();
+    }
+    detail.hidden = true;
+    image.removeAttribute("src");
+    zoom.classList.remove("enlarged");
+    entryText(element("inbox-zoom-label"), "放大截圖");
+    tabs.hidden = list.hidden = false;
+    more.hidden = true;
+    element("inbox-pending").setAttribute("aria-pressed", !resolved);
+    element("inbox-resolved").setAttribute("aria-pressed", resolved);
+    entryText(status, "正在載入回報…");
+    try {
+      const reports = await request("list", cursor, resolved);
+      if (generation !== current) return;
+      for (const report of reports.slice(0, 25)) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.textContent = report.preview + (report.preview.length >= 96 ? "…" : "");
+        const subtitle = document.createElement("small");
+        subtitle.textContent = [report.read_at ? "" : dialogText("未讀"), meta(report)].filter(Boolean).join(" · ");
+        row.append(subtitle);
+        row.onclick = () => showReport(report);
+        list.append(row);
+      }
+      if (reports.length > 25) {
+        cursor = reports[24].operation;
+        more.hidden = false;
+        entryText(more, "載入更多");
+        more.onclick = () => load(true);
+      }
+      entryText(status, list.childElementCount ? "" : "這裡目前沒有回報。");
+    } catch {
+      if (generation !== current) return;
+      entryText(status, "暫時無法載入回報。");
+      more.hidden = false;
+      entryText(more, "重試");
+      more.onclick = () => load(append);
+    }
+  }
+
+  async function showReport(report) {
+    const current = ++generation;
+    tabs.hidden = list.hidden = more.hidden = true;
+    detail.hidden = false;
+    zoom.hidden = change.hidden = true;
+    element("inbox-description").textContent = "";
+    element("inbox-meta").textContent = meta(report);
+    entryText(status, "正在載入回報…");
+    try {
+      const data = await request("open", report.operation);
+      if (generation !== current) return;
+      element("inbox-meta").textContent += " · v" + data.version;
+      element("inbox-description").textContent = data.description;
+      if (data.screenshot) image.src = "data:image/jpeg;base64," + data.screenshot;
+      zoom.hidden = !data.screenshot;
+      change.hidden = false;
+      entryText(change, data.resolved ? "重新開啟" : "標記已處理");
+      entryText(status, "");
+      change.onclick = async () => {
+        change.disabled = true;
+        try {
+          if (!await request("resolve", report.operation, !data.resolved)) throw Error();
+          if (generation === current) load();
+        } catch {
+          if (generation === current) entryText(status, "暫時無法更新回報。");
+        } finally {
+          change.disabled = false;
+        }
+      };
+    } catch {
+      if (generation === current) entryText(status, "暫時無法載入回報。");
+    }
+  }
+
+  zoom.onclick = () => {
+    const enlarged = zoom.classList.toggle("enlarged");
+    entryText(element("inbox-zoom-label"), enlarged ? "縮小截圖" : "放大截圖");
+  };
+  element("inbox-pending").onclick = () => { resolved = false; load(); };
+  element("inbox-resolved").onclick = () => { resolved = true; load(); };
+  element("inbox-back").onclick = () => load();
+  element("inbox-close").onclick = () => dialog.close();
+  dialog.addEventListener("close", () => {
+    generation++;
+    image.removeAttribute("src");
+  });
+
+  window.fishDuelReportInbox = {
+    refreshCount,
+    open(callback) {
+      if (dialog.open) return;
+      for (const node of dialog.querySelectorAll("[data-inbox-text]")) entryText(node, node.dataset.inboxText);
+      entryText(element("inbox-zoom-label"), "放大截圖");
+      dialog.addEventListener("close", () => refreshCount(callback), {once:true});
+      dialog.showModal();
+      resolved = false;
+      load();
+    }
+  };
+}
+installReportInbox();
+
+function installAnnouncements() {
+  const dialog = element("announcements-dialog");
+  if (!dialog) return;
+  const form = element("announcement-editor");
+  const picker = element("announcement-select");
+  const close = element("announcements-close");
+  const reload = element("announcements-retry");
+  const list = element("announcements-list");
+  const result = element("announcements-status");
+  const fields = ["title", "body", "title_en", "body_en", "state"];
+  const stateLabels = {draft: "草稿", published: "已發布", archived: "已下架"};
+  let admin, posts, id, revision, dirty, busy;
+
+  async function rpc(name, parameters) {
+    const {client} = await connectAuth();
+    const {data, error} = await client.rpc(name, parameters).abortSignal(AbortSignal.timeout(8000));
+    if (error) throw error;
+    return data;
+  }
+
+  function selectPost(post) {
+    id = post?.id ?? crypto.randomUUID();
+    revision = post?.revision ?? 0;
+    picker.value = post?.id ?? "";
+    for (const key of fields) form.elements[key].value = post?.[key] ?? (key === "state" ? "draft" : "");
+    dirty = false;
+  }
+
+  function renderPicker() {
+    picker.replaceChildren(new Option(dialogText("新增公告"), ""));
+    for (const post of posts) {
+      const label = dialogText(stateLabels[post.state]);
+      picker.add(new Option(post.title + " · " + label, post.id));
+    }
+  }
+
+  function renderPosts() {
+    const english = window.fishDuelLanguage.read() === "en";
+    const date = new Intl.DateTimeFormat(english ? "en" : "zh-TW", {dateStyle:"medium"});
+    for (const post of posts) {
+      const card = document.createElement("article");
+      const title = document.createElement("h3");
+      const when = document.createElement("time");
+      const body = document.createElement("p");
+      const englishPost = english && post.title_en;
+      card.lang = englishPost ? "en" : "zh-Hant";
+      title.textContent = englishPost ? post.title_en : post.title;
+      body.textContent = englishPost ? post.body_en : post.body;
+      when.dateTime = post.published_at;
+      when.textContent = date.format(new Date(post.published_at));
+      card.append(when, title, body);
+      list.append(card);
+    }
+  }
+
+  async function loadPosts() {
+    busy = true;
+    reload.hidden = form.hidden = true;
+    list.replaceChildren();
+    entryText(result, "正在載入公告…");
+    try {
+      posts = await rpc(admin ? "fishduel_admin_announcements" : "fishduel_announcements");
+      if (admin) {
+        renderPicker();
+        selectPost();
+        form.hidden = false;
+      } else renderPosts();
+      entryText(result, admin || posts.length ? "" : "目前沒有公告。");
+    } catch {
+      entryText(result, "暫時無法載入公告。");
+      reload.hidden = false;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function open(manage = false) {
+    if (dialog.open) return;
+    admin = manage === true;
+    dirty = false;
+    for (const label of dialog.querySelectorAll("[data-announcement-label]")) {
+      entryText(label, label.dataset.announcementLabel);
+    }
+    entryText(element("announcements-title"), admin ? "公告管理" : "公告");
+    dialog.showModal();
+    loadPosts();
+  }
+
+  const canDiscard = () => !dirty || window.confirm(dialogText("有未儲存的變更，要放棄嗎？"));
+  close.onclick = () => { if (!busy && canDiscard()) dialog.close(); };
+  dialog.oncancel = event => { if (busy || !canDiscard()) event.preventDefault(); };
+  reload.onclick = () => { if (!busy && canDiscard()) { dirty = false; loadPosts(); } };
+  picker.onchange = () => {
+    if (!canDiscard()) { picker.value = revision ? id : ""; return; }
+    selectPost(posts.find(post => post.id === picker.value));
+    entryText(result, "");
+    reload.hidden = true;
+  };
+  form.oninput = event => { if (event.target !== picker) dirty = true; };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (busy) return;
+    const values = Object.fromEntries(fields.map(key => [key, form.elements[key].value.trim()]));
+    if (Boolean(values.title_en) !== Boolean(values.body_en)) {
+      entryText(result, "請同時填寫英文標題與內容。");
+      return;
+    }
+    busy = true;
+    for (const control of form.elements) control.disabled = true;
+    entryText(result, "正在儲存公告…");
+    try {
+      const saved = await rpc("fishduel_admin_save_announcement", {
+        post_id: id, expected_revision: revision,
+        ...Object.fromEntries(fields.map(key => ["new_" + key, values[key]]))
+      });
+      posts = [saved, ...posts.filter(post => post.id !== saved.id)];
+      renderPicker();
+      selectPost(saved);
+      reload.hidden = true;
+      entryText(result, "公告已儲存。");
+    } catch (error) {
+      reload.hidden = error.code !== "40001";
+      entryText(result, reload.hidden ? "暫時無法儲存公告，請重試。" : "公告已被更新。請先複製你的修改，再重新載入。");
+    } finally {
+      for (const control of form.elements) control.disabled = false;
+      busy = false;
+    }
+  };
+  element("entry-announcements").onclick = () => open();
+  element("entry-announcement-admin").onclick = () => open(true);
+  window.fishDuelAnnouncements = {open};
+}
+installAnnouncements();
+
+function connectAuth() {
+  if (!connecting) {
+    connecting = (async () => {
+      const config = await fetch("./cloud-config.json", {
+        cache: "no-store", signal: AbortSignal.timeout(8000)
+      }).then(response => response.json());
+      if (!config.url || !config.key) throw new Error("Missing cloud configuration");
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/+esm");
+      const client = createClient(config.url, config.key, {
+        auth: { flowType: "pkce", storageKey: authStorageKey, detectSessionInUrl: false }
+      });
+      return { client, config };
+    })().catch(error => {
+      connecting = null;
+      throw error;
+    });
+  }
+  return connecting;
+}
+
+async function googleLogin() {
+  const { client } = await connectAuth();
+  const current = await client.auth.getSession();
+  if (current.error) throw current.error;
+  const method = current.data.session?.user?.is_anonymous ? "linkIdentity" : "signInWithOAuth";
+  const { error } = await client.auth[method]({
+    provider: "google",
+    options: { redirectTo: new URL("./", location.href).href, queryParams: { prompt: "select_account" } }
+  });
+  if (error) throw error;
+}
+
+function showGoogleLogin(prompt = "", allowGuest = true) {
+  entryText(message, prompt);
+  signIn.hidden = false;
+  signIn.classList.toggle("secondary", allowGuest);
+  guestPlay.hidden = !allowGuest;
+  guestNote.hidden = !allowGuest;
+  signIn.onclick = async () => {
+    signIn.disabled = true;
+    guestPlay.disabled = true;
+    try {
+      await googleLogin();
+    } catch {
+      entryText(message, "無法開啟 Google 登入，請再試一次。");
+      signIn.disabled = false;
+      guestPlay.disabled = false;
+    }
+  };
+}
+
+function readGuest() {
+  const raw = localStorage.getItem(guestKey);
+  if (raw === null) return null;
+  const guest = JSON.parse(raw);
+  if (!guest || typeof guest.payload !== "string" || !guest.payload || guest.payload.length > saveLimit) {
+    throw new Error("Invalid guest save");
+  }
+  return guest;
+}
+
+function writeGuest(guest) {
+  localStorage.setItem(guestKey, JSON.stringify(guest));
+}
+
+guestPlay.onclick = async () => {
+  guestPlay.disabled = true;
+  signIn.disabled = true;
+  try {
+    await navigator.locks.request(guestLock, { ifAvailable: true }, async lock => {
+      if (!lock) {
+        entryText(message, "試玩已在另一個分頁開啟，請先關閉該分頁。");
+        return;
+      }
+      let guest = readGuest();
+      if (guest?.transfer && !guest.transfer.closed) {
+        entryText(message, "上次的轉移尚待確認。請使用當時的 Google 帳號登入。");
+        return;
+      }
+      // Confirm browser storage is writable before allowing a new game.
+      const probe = guestKey + ":check";
+      localStorage.setItem(probe, "1");
+      localStorage.removeItem(probe);
+      signIn.hidden = true;
+      guestPlay.hidden = true;
+      window.fishDuelCloud = {
+        guest: true, playbackAdmin: false, gameAdmin: false, toolsMode: false,
+        getSave: () => guest?.payload ?? "",
+        requestSignOut: () => location.assign(new URL("./", location.href).href),
+        async requestSignIn() {
+          try { await googleLogin(); }
+          catch { saveWarning("無法開啟 Google 登入，試玩進度仍保存在此瀏覽器。"); }
+        },
+        queueSave(payload) {
+          if (!payload || payload.length > saveLimit) return false;
+          try {
+            const next = { ...guest, payload };
+            writeGuest(next);
+            guest = next;
+            status.hidden = true;
+            return true;
+          } catch {
+            saveWarning("無法寫入瀏覽器，請先確認瀏覽器的儲存空間和設定。");
+            return false;
+          }
+        }
+      };
+      if (await startGame()) await new Promise(() => {});
+    });
+  } catch {
+    entryText(message, "無法讀寫這個瀏覽器的試玩存檔。");
+  } finally {
+    guestPlay.disabled = false;
+    signIn.disabled = false;
+  }
+};
+
+async function boot() {
+  const callback = new URL(location.href);
+  // Start OAuth on the destination origin so PKCE can use the same browser storage on return.
+  if (callback.origin === legacyOrigin) {
+    const destination = new URL(productionSite);
+    if (hasInvite) destination.searchParams.set("duel", inviteCode);
+    location.replace(destination.href);
+    return;
+  }
+  if (hasInvite) sessionStorage.setItem(inviteKey, inviteCode);
+  const code = callback.searchParams.get("code");
+  const callbackError = callback.searchParams.has("error") || new URLSearchParams(callback.hash.slice(1)).has("error");
+  if (code || callbackError) history.replaceState(null, "", callback.pathname);
+  const loginPrompt = sessionStorage.getItem(inviteKey) ? "使用 Google 登入後即可接受好友挑戰。" : undefined;
+  if (!code && !callbackError && !localStorage.getItem(authStorageKey)) {
+    showGoogleLogin(loginPrompt);
+    return;
+  }
+  const { client, config } = await connectAuth();
+  if (code || callbackError) {
+    const result = code && !callbackError ? await client.auth.exchangeCodeForSession(code) : null;
+    if (!result?.data?.session || result.error) {
+      showGoogleLogin("登入連結已失效，請重新使用 Google 登入。");
+      return;
+    }
+  }
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  const session = data.session;
+  if (!session) {
+    showGoogleLogin(loginPrompt);
+    return;
+  }
+  const account = session.user.id;
+  if (session.user.is_anonymous) {
+    showGoogleLogin("繼續試玩，或綁定 Google 以便跨裝置找回好友。");
+    return;
+  }
+  const { data: verified, error: claimsError } = await client.auth.getClaims(session.access_token);
+  if (claimsError) throw claimsError;
+  const claims = verified?.claims;
+  const googleOAuth = claims?.sub === account
+    && claims.app_metadata?.providers?.includes("google")
+    && claims.amr?.some(entry => entry.method === "oauth");
+  if (!googleOAuth) {
+    const { error: signOutError } = await client.auth.signOut({ scope: "local" });
+    if (signOutError) throw signOutError;
+    showGoogleLogin("請使用 Google 帳號登入遊戲。");
+    return;
+  }
+  switchAccount.hidden = false;
+  entryText(switchAccount, "切換帳號");
+  switchAccount.onclick = async () => {
+    enterGame.disabled = true;
+    switchAccount.disabled = true;
+    try {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      location.reload();
+    } catch {
+      entryText(message, "無法切換帳號，請稍後再試。");
+      switchAccount.disabled = false;
+      enterGame.disabled = false;
+    }
+  };
+  entryText(message, sessionStorage.getItem(inviteKey) ? "進入遊戲後可查看好友挑戰。" : "");
+  enterGame.hidden = false;
+  await new Promise(resolve => {
+    enterGame.onclick = () => {
+      if (enterGame.disabled) return;
+      enterGame.disabled = true;
+      enterGame.hidden = true;
+      enterGame.onclick = null;
+      switchAccount.disabled = true;
+      entryText(message, "正在讀取遊戲進度…");
+      resolve();
+    };
+  });
+  await navigator.locks.request("fishduel-play-" + account, { ifAvailable: true }, async lock => {
+    if (!lock) {
+      entryText(message, "這個帳號已在另一個分頁開啟。關閉該分頁後再重新載入。");
+      switchAccount.disabled = false;
+      retry.hidden = false;
+      return;
+    }
+    let playbackAdmin = false;
+    if (session.user.app_metadata?.fishduel_playback_admin === true) {
+      const { data } = await client.auth.getUser();
+      playbackAdmin = data?.user?.id === account && data.user.app_metadata?.fishduel_playback_admin === true;
+    }
+    let gameAdmin = false;
+    try {
+      const { data, error } = await client.rpc("fishduel_is_game_admin").abortSignal(AbortSignal.timeout(3500));
+      gameAdmin = !error && data === true;
+    } catch { /* Fail closed and still allow normal play. */ }
+    element("entry-announcement-admin").hidden = !gameAdmin;
+    const toolsMode = gameAdmin && new URL(location.href).searchParams.get("tools") === "1";
+    switchAccount.disabled = false;
+    await prepareGame(client, account, config.duelApi, playbackAdmin || gameAdmin, gameAdmin, toolsMode);
+    // Keep the lock until this page is closed or reloaded.
+    await new Promise(() => {});
+  });
+}
+
+function chooseGuestTransfer(canImport, prompt, continueLabel = "繼續遊戲") {
+  entryText(message, prompt);
+  guestImport.hidden = !canImport;
+  guestSkip.hidden = false;
+  entryText(guestSkip, canImport ? "略過轉移" : continueLabel);
+  return new Promise(resolve => {
+    function choose(importSave) {
+      guestImport.hidden = true;
+      guestSkip.hidden = true;
+      resolve(importSave);
+    }
+    guestImport.onclick = () => choose(true);
+    guestSkip.onclick = () => choose(false);
+  });
+}
+
+async function withGuestTransfer(account, cloud, pending, play) {
+  await navigator.locks.request(guestLock, { ifAvailable: true }, async lock => {
+    let guest;
+    if (!lock && !cloud && !pending) {
+      entryText(message, "請先關閉正在試玩的分頁，再重新載入以轉移進度。");
+      retry.hidden = false;
+      return;
+    }
+    try { if (lock) guest = readGuest(); }
+    catch { /* A broken local trial must never block the account save. */ }
+    if (!guest) return play();
+    const transfer = guest.transfer;
+    if (transfer?.account === account && cloud?.request_id === transfer.id && cloud.payload === guest.payload) {
+      try { localStorage.removeItem(guestKey); } catch {}
+      return play();
+    }
+    if (cloud || pending || transfer?.closed || (transfer && transfer.account !== account)) {
+      if (cloud && transfer?.account === account && !transfer.closed) {
+        // The first-write race was lost, or another device already advanced
+        // the cloud save. Preserve the local copy as trial-only.
+        writeGuest({ ...guest, transfer: { ...transfer, closed: true } });
+      }
+      await chooseGuestTransfer(false, cloud || pending
+        ? "此帳號已有進度。試玩進度會留在此瀏覽器。"
+        : "這份試玩進度無法轉移至目前帳號，仍保存在此瀏覽器。", "繼續帳號進度");
+      return play();
+    }
+    const accepted = await chooseGuestTransfer(true, "這個 Google 帳號還沒有存檔。要轉移此瀏覽器的試玩進度嗎？");
+    return play(accepted ? guest : null);
+  });
+}
+
+async function prepareGame(client, account, duelApi, playbackAdmin, gameAdmin, toolsMode) {
+  let cloud;
+  if (!toolsMode) {
+    const { data, error } = await client.from("fishduel_save")
+      .select("revision,request_id,payload").eq("player", account).maybeSingle();
+    if (error) throw error;
+    cloud = data;
+  }
+  const storageKey = "fishduel-outbox:" + account;
+  const pending = toolsMode ? null : JSON.parse(localStorage.getItem(storageKey) ?? "null");
+  const play = guest => runAccountGame(client, account, duelApi, playbackAdmin, gameAdmin, toolsMode, cloud, storageKey, pending, guest);
+  if (toolsMode) await play();
+  else await withGuestTransfer(account, cloud, pending, play);
+}
+
+async function runAccountGame(client, account, duelApi, playbackAdmin, gameAdmin, toolsMode, cloud, storageKey, pending, guest) {
+  let revision = cloud?.revision ?? 0;
+  let current = pending?.next ?? pending?.payload ?? cloud?.payload ?? "";
+  let sending = false;
+  let syncFailed = false;
+  let conflict = false;
+  let active = true;
+  let resetting = false;
+
+  function persist(next) {
+    if (next) localStorage.setItem(storageKey, JSON.stringify(next));
+    else localStorage.removeItem(storageKey);
+    pending = next;
+  }
+
+  function advance(nextRevision) {
+    revision = nextRevision;
+    const births = pending.births || [];
+    if (births.length) {
+      const [first, ...remaining] = births;
+      persist({...first, expected:revision, id:crypto.randomUUID(), births:remaining, next:pending.next, nextBirth:pending.nextBirth});
+    } else {
+      persist(pending.next ? {expected:revision, id:crypto.randomUUID(), payload:pending.next, birth:pending.nextBirth} : null);
+    }
+  }
+
+  function showConflict() {
+    conflict = true;
+    saveWarning("另一台裝置已更新進度。");
+    const reload = document.createElement("button");
+    entryText(reload, "載入雲端進度");
+    reload.onclick = () => {
+      if (confirm(dialogText("要捨棄這個瀏覽器尚未同步的進度，並載入雲端存檔嗎？"))) {
+        persist(null);
+        location.reload();
+      }
+    };
+    status.append(" ", reload);
+  }
+
+  if (pending && cloud?.request_id === pending.id && !pending.birth) advance(revision);
+  if (pending && pending.expected !== revision && !(pending.birth && cloud?.request_id === pending.id)) showConflict();
+
+  async function sync() {
+    if (sending || conflict || !pending || !active) return;
+    sending = true;
+    try {
+      const write = {expected:pending.expected, operation:pending.id, contents:pending.payload};
+      let data;
+      let error;
+      if (pending.birth) {
+        const response = await client.functions.invoke("ranked-match",{body:{action:"save_birth",fish:pending.birth,write}});
+        data = response.data?.revision;
+        error = response.error || response.data?.error;
+        if (data === undefined) throw new Error("birth save unavailable");
+      } else {
+        ({data,error} = await client.rpc("write_fishduel_save_v2", write).abortSignal(AbortSignal.timeout(15000)));
+      }
+      if (error) throw error;
+      if (data === null) {
+        showConflict();
+        return;
+      }
+      advance(data);
+      syncFailed = false;
+      if (!pending) status.hidden = true;
+      else setTimeout(sync, 0);
+    } catch {
+      syncFailed = true;
+      saveWarning("進度暫存在這個瀏覽器，稍後會重試同步。");
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function requestSignOut() {
+    if (resetting) return;
+    if (pending) {
+      if (!confirm(dialogText("這個瀏覽器還有進度尚未同步。確定要登出嗎？"))) return;
+    }
+    active = false;
+    try {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+      location.reload();
+    } catch {
+      active = true;
+      saveWarning("登出失敗，請再試一次。");
+    }
+  }
+
+  function openTools() {
+    if (!gameAdmin || resetting) return;
+    if (pending || sending || conflict) {
+      saveWarning("請等候雲端存檔同步後再開啟測試工具。");
+      return;
+    }
+    const url = new URL("./", location.href);
+    url.searchParams.set("tools", "1");
+    location.assign(url.href);
+  }
+
+  async function requestReset() {
+    if (!gameAdmin || toolsMode || resetting || !active) return;
+    if (!current) {
+      saveWarning("這個帳號還沒有進度可以重置。");
+      return;
+    }
+    if (!confirm(dialogText("要重置目前登入帳號的魚隻與遊戲進度嗎？"))) return;
+    if (prompt(dialogText("這只會重置你自己的存檔。輸入「重置」並確認，重新開始遊戲。")) !== dialogText("重置")) return;
+    await sync();
+    if (pending || sending || conflict || resetting || !active) {
+      saveWarning("請先完成目前的雲端存檔同步。");
+      return;
+    }
+    resetting = true;
+    try {
+      const { data: auth } = await client.auth.getSession();
+      if (auth.session?.user.id !== account) throw new Error();
+      const run = confirmation_code => client.rpc("fishduel_admin_reset_own", {
+        expected_revision: revision, confirmation_code
+      }).abortSignal(AbortSignal.timeout(12000));
+      const prepared = await run(null);
+      if (prepared.error || prepared.data?.status !== "confirm" || !prepared.data.token) throw new Error();
+      const result = await run(prepared.data.token);
+      if (result.error || result.data?.status !== "done") throw new Error();
+      active = false;
+      location.assign(new URL("./", location.href).href);
+    } catch {
+      saveWarning("無法確認重置。請重新載入，查看最新雲端進度。");
+    } finally {
+      resetting = false;
+    }
+  }
+
+  let displayName = "小魚友" + String(parseInt(account.slice(-8), 16) % 10000 || 0).padStart(4, "0");
+  let nextRename = 0;
+  let profileRequest = Promise.resolve();
+  function nickname() {
+    return { display_name: displayName, retry_after: Math.max(0, Math.ceil((nextRename - performance.now()) / 1000)) };
+  }
+  function requestNickname(newName = null, reply) {
+    profileRequest = profileRequest.then(() => updateNickname(newName)).then(result => {
+      try { reply?.(JSON.stringify(result)); } catch { /* Settings may have closed. */ }
+    });
+  }
+  async function updateNickname(newName) {
+    let failure = "";
+    try {
+      const { data: auth } = await client.auth.getSession();
+      if (!active || auth.session?.user.id !== account) throw new Error();
+      const { data, error } = await client.rpc("fishduel_player_profile", { new_name: newName })
+        .abortSignal(AbortSignal.timeout(8000));
+      if (error || typeof data?.display_name !== "string" || !Number.isInteger(data.retry_after)) throw new Error();
+      if (active) {
+        displayName = data.display_name;
+        nextRename = performance.now() + data.retry_after * 1000;
+      }
+      failure = data.error || "";
+    } catch {
+      failure = "unavailable";
+    }
+    return { ...nickname(), error: failure };
+  }
+  if (!toolsMode) {
+    window.fishDuelPlayer = { nickname, displayName: () => displayName, requestNickname };
+    void requestNickname(null);
+  }
+
+  const affection = new Map();
+  const appetite = new Map();
+  let walletState = null, pondRefund = 0;
+  const walletListeners = new Set();
+  let walletVersion = 0, walletRead = 0, lastWalletRead = 0;
+  function publishWallet(state, fromRead = false) {
+    walletState = state;
+    if (!fromRead) walletVersion++;
+    for (const notify of walletListeners) notify(state.balance);
+  }
+  async function readBalance() {
+    const version = walletVersion, read = ++walletRead;
+    const state = await careRpc("fishduel_care_shop", {});
+    if (version === walletVersion && read > lastWalletRead) {
+      lastWalletRead = read;
+      publishWallet(state, true);
+    }
+    return walletState.balance;
+  }
+  function watchWallet(notify) {
+    walletListeners.add(notify);
+    notify(walletState?.balance ?? -1);
+    void readBalance().catch(() => {});
+  }
+  async function attachRewardBalance(result) {
+    if (result.coins > 0) {
+      try { result.balance = await readBalance(); } catch { /* The reward receipt is still valid. */ }
+    }
+  }
+  async function pondStatus() {
+    const state = await careRpc("fishduel_pond_status",{});
+    publishWallet(state);
+    pondRefund = state.refund;
+    return state;
+  }
+  async function pondCast(req, key) {
+    let tx = JSON.parse(localStorage.getItem(key) || "null");
+    if (!tx) {
+      await sync();
+      if (sending || pending || conflict) throw Error("save_syncing");
+      tx = {action:"pond_cast",expected:revision,operation:crypto.randomUUID(),pond:req.pond,price:req.price};
+      localStorage.setItem(key,JSON.stringify(tx));
+    }
+    const {data,error} = await client.functions.invoke("ranked-match",{body:tx});
+    if (error || !data || !active) throw Error("unavailable");
+    const clearIntent = () => {
+      if (JSON.parse(localStorage.getItem(key) || "null")?.operation === tx.operation) localStorage.removeItem(key);
+    };
+    if (data.error) {
+      clearIntent();
+      if (data.error === "save_changed") showConflict();
+      throw Error(data.error);
+    }
+    if (data.revision !== tx.expected+1 || data.revision < revision || !data.payload) throw Error("save_changed");
+    current = data.payload;
+    revision = data.revision;
+    if (walletState) publishWallet({...walletState, balance:data.balance});
+    clearIntent();
+    return data;
+  }
+  function rememberFish(id, state) {
+    affection.set(id, state.affection);
+    appetite.set(id, {satiety:state.satiety, next:performance.now() + state.until_decay * 1000});
+  }
+  async function careRpc(name, params) {
+    const {data: auth} = await client.auth.getSession();
+    if (!active || auth.session?.user.id !== account || toolsMode) throw new Error("unavailable");
+    let {data, error} = await client.rpc(name, params).abortSignal(AbortSignal.timeout(8000));
+    if (active && ((name === "fishduel_care_fish" && error?.code === "P0002") ||
+        (name === "fishduel_care_shop" && error?.message === "wallet_migration_pending"))) {
+      await sync();
+      await settleAccount();
+      ({data,error} = await client.rpc(name,params).abortSignal(AbortSignal.timeout(8000)));
+    }
+    if (error || !active) throw new Error(error?.message || "unavailable", {cause:error?.code});
+    return data;
+  }
+  let settlementRequest;
+  async function settleAccount() {
+    if (!settlementRequest) settlementRequest = (async () => {
+      const {data} = await client.auth.getSession();
+      if (!active || toolsMode || data.session?.user.id !== account) throw new Error("unavailable");
+      const {error} = await client.functions.invoke("care-settle",{body:{}});
+      if (error) throw new Error("settling");
+    })().finally(()=>{settlementRequest=null;});
+    return settlementRequest;
+  }
+  async function careRequest(body, reply) {
+    let result;
+    try {
+      const req = JSON.parse(body);
+      const castKey = "fishduel-care-cast:" + account;
+      const previousCast = JSON.parse(localStorage.getItem(castKey) || "null");
+      if (req.action === "pond_cast" || (["cast","pond_status"].includes(req.action) && previousCast?.action === "pond_cast")) {
+        if (conflict || (previousCast && previousCast.action !== "pond_cast")) throw Error("save_conflict");
+        result = await pondCast(req,castKey);
+      } else if (req.action === "pond_status") {
+        if (conflict) throw Error("save_conflict");
+        result = await pondStatus();
+      } else if (req.action === "cup_receipt") {
+        await finishCare();
+        result = await careRpc("fishduel_cup_reward_receipt", {entry_key:req.entry});
+      } else if (req.action === "entry") {
+        await sync();
+        if (conflict) throw new Error("save_conflict");
+        if (pending || sending) throw new Error("save_syncing");
+        await settleAccount();
+        result = await careRpc("fishduel_care_entry", {entry_key:req.entry,stage:req.stage,target:req.id});
+        affection.set(req.id, result.affection);
+      } else if (req.action === "cast_seed") {
+        result = await careRpc("fishduel_ranked_cast_ticket", {bait_kind:req.bait,has_previous_catch:req.has_previous_catch===true});
+      } else if (req.action === "cast") {
+        const key = "fishduel-care-cast:" + account;
+        let tx = JSON.parse(localStorage.getItem(key) || "null");
+        if (!tx) {
+          await sync();
+          if (sending || pending || conflict) throw new Error("unavailable");
+          tx = {expected:revision, operation:crypto.randomUUID(), contents:req.payload, bait_kind:req.bait, fish_key:req.fish, ticket_seed:req.seed};
+          localStorage.setItem(key, JSON.stringify(tx));
+        }
+        try {
+          const saved = await careRpc(tx.ticket_seed ? "fishduel_ranked_cast_commit" : "fishduel_care_cast", tx);
+          if (saved !== tx.expected + 1) throw new Error("unavailable");
+          revision = saved;
+          current = tx.contents;
+          localStorage.removeItem(key);
+          result = {payload:current};
+        } catch (error) {
+          if (["no_stock", "stale_version"].includes(error.message)) localStorage.removeItem(key);
+          throw error;
+        }
+      } else if (req.action === "pellet") {
+        const before = await careRpc("fishduel_care_fish", {target:req.id});
+        rememberFish(req.id, before);
+        if (before.satiety >= 100) throw new Error("fish_full");
+        result = await careRpc("fishduel_care_fish", {target:req.id,food_kind:req.food || "normal",expected_version:before.version});
+        if (walletState) walletState.food = result.stock;
+        rememberFish(req.id,result);
+      } else if (req.action === "fish") {
+        result = await careRpc("fishduel_care_fish", {target:req.id, food_kind:req.food || null, expected_version:req.version ?? null});
+        rememberFish(req.id, result);
+      } else {
+        if (req.action === "shop") {
+          await finishCare();
+          if ((JSON.parse(localStorage.getItem(finishKey) || "[]")).length) throw new Error("settling");
+        }
+        const key = "fishduel-care-purchase:" + account;
+        let pending = JSON.parse(localStorage.getItem(key) || "null");
+        if (pending && req.food && (pending.product !== req.food || pending.quantity !== req.quantity)) {
+          throw new Error("previous_purchase");
+        }
+        if (!pending && req.food) {
+          pending = {operation:crypto.randomUUID(), product:req.food, quantity:req.quantity};
+          localStorage.setItem(key, JSON.stringify(pending));
+        }
+        try {
+          result = await careRpc("fishduel_care_shop", pending || {});
+          publishWallet(result);
+          if (pending) localStorage.removeItem(key);
+        } catch (error) {
+          if (["insufficient_coins","invalid_purchase","unknown_product"].includes(error.message)) localStorage.removeItem(key);
+          throw error;
+        }
+      }
+    } catch (error) {
+      const messages = {save_changed:"雲端存檔有更新，請重新載入遊戲。",quote_changed:"魚池價格已更新，請重新整理。",roster_full:"魚群已滿，請先整理我的魚。",pier_locked:"贏得初游練習後開放碼頭。",save_conflict:"雲端存檔有更新，請重新載入遊戲。",save_syncing:"存檔同步中，請稍後再挑戰。",entry_closed:"這筆參賽紀錄已關閉，請重新載入遊戲。",settling:"上一場正在結算，請稍後再試。",previous_purchase:"上一筆訂單尚待確認，請重新整理。",cup_locked:"上一關的獎金正在結算，請稍後再試。",wait:"請稍候再挑戰。",fish_full:"已經吃飽囉。", no_stock:"飼料已用完。", stale_version:"餵食狀態已更新，請重新整理。", insufficient_coins:"金幣不足。", wallet_migration_pending:"金幣正在轉移，請稍後再試。"};
+      result = {error: messages[error.message] || (error.cause === "P0002" ? "雲端尚未找到這條魚或存檔，請返回魚缸確認後再試。" : "暫時無法確認，請重新整理。")};
+    }
+    reply(JSON.stringify(result));
+  }
+
+  const finishKey = "fishduel-care-results:" + account;
+  let settlingCare = null;
+  async function finishCare(entry) {
+    const read = () => JSON.parse(localStorage.getItem(finishKey) || "[]");
+    if (entry && !read().includes(entry)) localStorage.setItem(finishKey, JSON.stringify([...read(),entry]));
+    if (settlingCare) return settlingCare;
+    if (!read().length) return null;
+    settlingCare = (async () => {
+      try {
+        for (const key of read()) {
+          await careRpc("fishduel_care_finish",{entry_key:key});
+          await settleAccount();
+          await readBalance();
+          localStorage.setItem(finishKey,JSON.stringify(read().filter(value => value !== key)));
+        }
+      } catch { /* The next sync retries the same entries. */ }
+    })().finally(() => { settlingCare = null; });
+    return settlingCare;
+  }
+  setInterval(() => void finishCare(),8000);
+  const breedKey = "fishduel-friend-birth:" + account;
+  let breedList = null, confirmingBirth = false;
+  async function breedRequest(req) {
+    if (!active || toolsMode || guest) throw Error("unavailable");
+    if (req.action === "withdraw") return careRpc("fishduel_breed_withdraw",{share:req.share===true});
+    if (req.action === "list") {
+      breedList = await careRpc("fishduel_breed_list",{});
+      return breedList;
+    }
+    await sync();
+    if (conflict || sending || pending) throw Error("save_syncing");
+    if (req.action !== "confirm") {
+      if (!["publish","preview"].includes(req.action) || localStorage.getItem(breedKey)) throw Error("unavailable");
+      const {data:auth} = await client.auth.getSession();
+      if (!active || auth.session?.user.id !== account) throw Error("unavailable");
+      const {data,error} = await client.functions.invoke("friend-breed",{body:req,headers:{Authorization:"Bearer "+auth.session.access_token}});
+      if (error || !data) throw Error("unavailable");
+      if (data.error) throw Error(data.error);
+      if (req.action === "preview" && revision !== data.actor_rev) throw Error("save_changed");
+      return data;
+    }
+    if (confirmingBirth) throw Error("save_syncing");
+    const token = localStorage.getItem(breedKey) || req.ticket;
+    if (!token || token !== req.ticket) throw Error("preview_changed");
+    confirmingBirth = true;
+    try {
+      localStorage.setItem(breedKey,token);
+      const saved = await careRpc("fishduel_breed_confirm",{operation:token});
+      // A receipt returns the current save on retry, even after another device continued playing.
+      if (saved.revision < revision) throw Error("save_changed");
+      current = saved.payload;
+      revision = saved.revision;
+      localStorage.removeItem(breedKey);
+      return saved;
+    } catch(e) {
+      if (["offer_closed","save_changed","preview_changed"].includes(e.message)) localStorage.removeItem(breedKey);
+      throw e;
+    } finally { confirmingBirth = false; }
+  }
+  window.fishDuelCloud = {
+    breedRequest, hasBreedSpecies: species => !!breedList?.offers.some(f => f.species === species),
+    friendBreed(body,cb) {
+      breedRequest(JSON.parse(body)).then(data=>cb(JSON.stringify(data)),e=>cb(JSON.stringify({error:e.message})));
+    },
+    watchWallet, unwatchWallet: notify => walletListeners.delete(notify),
+    finishCare, guest:false, pondRefund: () => pondRefund, careWallet: () => JSON.stringify(walletState),
+    careCanEat(id) {
+      const state = appetite.get(id);
+      return !state || state.satiety < 100 || performance.now() >= state.next;
+    },
+    careRequest, careAffection: id => affection.get(id) || 0,
+    playbackAdmin, gameAdmin, toolsMode,
+    saveStatus() {
+      if (toolsMode) return "測試魚缸";
+      if (conflict) return "雲端進度已變更，請確認要載入的存檔。";
+      if (sending) return "正在同步至 Google 帳號…";
+      if (pending) return syncFailed ? "進度已暫存於此瀏覽器，等待重試同步。" : "進度等待同步。";
+      return revision > 0 ? "進度已同步至 Google 帳號。" : "首次儲存後會同步至 Google 帳號。";
+    },
+    getSave: () => current,
+    requestSignOut,
+    openTools,
+    exitTools: () => location.assign(new URL("./", location.href).href),
+    requestReset,
+    queueSave(payload, birth = "") {
+      if (toolsMode || resetting || conflict || guest || !active || localStorage.getItem(breedKey) || localStorage.getItem("fishduel-care-cast:" + account) || !payload || payload.length > saveLimit) return false;
+      try {
+        if (pending) {
+          const births = [...(pending.births || [])];
+          if (pending.nextBirth && pending.nextBirth !== birth && pending.nextBirth !== pending.birth)
+            births.push({payload:pending.next, birth:pending.nextBirth});
+          persist({...pending, next:payload, nextBirth:birth, births});
+        } else {
+          persist({expected:revision, id:crypto.randomUUID(), payload, birth});
+        }
+      } catch {
+        saveWarning("此瀏覽器空間不足，無法保存進度。");
+        return false;
+      }
+      current = payload;
+      void sync();
+      return true;
+    }
+  };
+  let importCheck;
+  if (guest) {
+    importCheck = new Promise(resolve => {
+      window.fishDuelCloud.getGuestImport = () => guest?.payload ?? "";
+      window.fishDuelCloud.finishGuestImport = async (valid, reply, restoredPayload, usedDay) => {
+        const candidate = guest.transfer || !restoredPayload ? guest : { ...guest, payload:restoredPayload };
+        if (!window.fishDuelCloud.finishGuestImport) return;
+        delete window.fishDuelCloud.finishGuestImport;
+        delete window.fishDuelCloud.getGuestImport;
+        let imported = false;
+        try {
+          if (!valid) {
+            entryText(message, "試玩存檔無法讀取，請重新載入並略過轉移。");
+            return;
+          }
+          const { data: auth } = await client.auth.getSession();
+          if (!active || auth.session?.user.id !== account) throw new Error("Account changed");
+          const transfer = candidate.transfer ?? { account, id: crypto.randomUUID(), usedDay };
+          writeGuest({ ...candidate, transfer });
+          // Revision zero is insert-only on the server, even if another
+          // browser starts playing between the read and this request.
+          const { data, error } = await client.rpc("fishduel_pond_guest_import", {
+            operation: transfer.id, contents: candidate.payload, used_day: transfer.usedDay ?? usedDay ?? -1
+          }).abortSignal(AbortSignal.timeout(15000));
+          if (error) throw error;
+          if (data !== 1) {
+            writeGuest({ ...candidate, transfer: { ...transfer, closed: true } });
+            entryText(message, "帳號已有雲端進度，試玩進度已留在此瀏覽器。請重新載入。");
+            return;
+          }
+          revision = data;
+          current = candidate.payload;
+          await pondStatus().catch(()=>{});
+          imported = true;
+          try { localStorage.removeItem(guestKey); }
+          catch { /* Reconciled using the matching request ID on reload. */ }
+        } catch {
+          entryText(message, "暫時無法確認進度轉移。試玩存檔已保留，請重新載入。");
+        } finally {
+          guest = null;
+          try { reply(imported); }
+          finally { resolve(imported); }
+        }
+      };
+    });
+  }
+  if (duelApi && !toolsMode) {
+    const mobileSettlement = duelApi === "supabase";
+    let rankedToken = null, rankedEpoch = 0, trainingSeed = 0;
+    let cancelRequest = null;
+    const rankedRpc = async (action_name,payload) => {
+      const {data,error} = await client.rpc("fishduel_ranked",{action_name,payload}).abortSignal(AbortSignal.timeout(8000));
+      if (error || !data) throw Error("ranked unavailable");
+      return data;
+    };
+    const seedKey = "fishduel-ranked-seed:" + account;
+    let seedRequest;
+    function loadTrainingSeed() {
+      if (!seedRequest) seedRequest=rankedRpc("seed",{}).then(r=>{
+        if (Number.isInteger(r.seed) && r.seed>0) {
+          trainingSeed=r.seed;
+          localStorage.setItem(seedKey,String(r.seed));
+        }
+      }).catch(()=>{}).finally(()=>{seedRequest=null;});
+      return seedRequest;
+    }
+    if (mobileSettlement) {
+      trainingSeed=Number(localStorage.getItem(seedKey)) || 0;
+      if (!trainingSeed) await loadTrainingSeed();
+      else void loadTrainingSeed();
+    }
+    const journalKey = "fishduel-ranked-training:"+account;
+    let journalWrite;
+    function flushTraining() {
+      if (journalWrite) return journalWrite;
+      journalWrite = (async()=>{
+        while (active) {
+          const queue=JSON.parse(localStorage.getItem(journalKey) || "[]");
+          if (!queue.length) return;
+          const entry=queue[0];
+          let recorded;
+          if (!entry.moves.length && !entry.skills.length) {
+            await sync();
+            const response=await client.functions.invoke("ranked-match",{body:{action:"training_start",entry}});
+            if (response.error) throw response.error;
+            recorded=response.data;
+          } else {
+            recorded=await rankedRpc("training",entry);
+          }
+          if (!recorded.saved) throw new Error(recorded.error || "ranked unavailable");
+          // Read again because another turn may have completed during the request.
+          const latest=JSON.parse(localStorage.getItem(journalKey) || "[]");
+          if (JSON.stringify(latest[0])===JSON.stringify(entry)) {
+            latest.shift();
+            localStorage.setItem(journalKey,JSON.stringify(latest));
+          }
+        }
+      })().finally(()=>{journalWrite=null;});
+      return journalWrite;
+    }
+    if (mobileSettlement) {
+      void flushTraining().catch(()=>{});
+      window.addEventListener("online",()=>void flushTraining().catch(()=>{}));
+    }
+    function leaveRanked() {
+      rankedEpoch++;
+      const token = rankedToken;
+      rankedToken = null;
+      if (token && cancelRequest) {
+        // pagehide may terminate a normal RPC. The server lease also expires if offline.
+        void fetch(cancelRequest.url,{method:"POST",headers:cancelRequest.headers,keepalive:true,
+          body:JSON.stringify({action_name:"cancel",payload:{token}})}).catch(()=>{});
+      }
+    }
+    document.addEventListener("visibilitychange",()=>{if(document.hidden) leaveRanked();});
+    window.addEventListener("pagehide",leaveRanked);
+    async function rankedRequest(action,payload) {
+      if (document.hidden && action!=="result") return {state:"left"};
+      if (action==="leaderboard") return rankedRpc("leaderboard",{season:payload?.season});
+      const epoch = rankedEpoch;
+      if (action==="result") {
+        const result = await rankedRpc("result",{match:payload.match});
+        await attachRewardBalance(result);
+        return result;
+      }
+      if (action==="cancel") {
+        rankedEpoch++;
+        const token = rankedToken;
+        const result = await rankedRpc("cancel",{token});
+        if (!result.error && rankedToken === token) rankedToken = null;
+        return result;
+      }
+      if (action==="open" || (action==="join" && !rankedToken)) {
+        const {client:auth,config} = await connectAuth();
+        const {data} = await auth.auth.getSession();
+        if (!active || data.session?.user.id!==account) throw Error("請重新登入。");
+        const state = await rankedRpc("open",{});
+        if (epoch!==rankedEpoch) return {state:"left"};
+        rankedToken = state.token || null;
+        if (rankedToken) cancelRequest={url:new URL("/rest/v1/rpc/fishduel_ranked",config.url),headers:{
+          apikey:config.key,Authorization:"Bearer "+data.session.access_token,"Content-Type":"application/json"}};
+        if (state.seed) trainingSeed=state.seed;
+        if (action==="open" || state.state!=="idle") return state;
+      }
+      if (action==="poll" && !rankedToken) return {state:"left"};
+      if (epoch!==rankedEpoch) return {state:"left"};
+      const args = {...payload,token:rankedToken};
+      if (action==="poll") {
+        const state = await rankedRpc("poll",args);
+        if (epoch===rankedEpoch && ["judging","battle"].includes(state.state)) rankedToken=null;
+        return epoch===rankedEpoch && !document.hidden ? state : {state:"left"};
+      }
+      if (!["join","ready","resume"].includes(action)) throw Error("unknown ranked action");
+      if (action==="join") {
+        await sync();
+        await flushTraining();
+        if (pending || sending || conflict) throw Error("請等候雲端存檔同步後再試。");
+      }
+      if (epoch!==rankedEpoch || document.hidden) return {state:"left"};
+      const {data,error} = await client.functions.invoke("ranked-match",{body:{...args,action}});
+      if (error || !data) throw Error("ranked unavailable");
+      if (epoch===rankedEpoch && ["judging","battle"].includes(data.state)) rankedToken=null;
+      return epoch===rankedEpoch ? data : {state:"left"};
+    }
+    window.fishDuelFriends = {
+      mobileSettlement,
+      rankedSeed() { if (mobileSettlement && !trainingSeed) void loadTrainingSeed(); return trainingSeed; },
+      rankedTurn(body) {
+        try {
+          const queue=JSON.parse(localStorage.getItem(journalKey) || "[]");
+          if (JSON.stringify(queue[queue.length-1])!==body) queue.push(JSON.parse(body));
+          localStorage.setItem(journalKey,JSON.stringify(queue));
+          void flushTraining().catch(()=>{});
+        } catch {}
+      },
+      leaveRanked,
+      rankedPosition(match) {
+        try {
+          const saved=JSON.parse(localStorage.getItem("fishduel-ranked-watch:"+account));
+          return saved?.match===match && Number.isFinite(saved.time) ? saved.time : 0;
+        } catch {return 0;}
+      },
+      saveRankedPosition(match,time) {
+        try {localStorage.setItem("fishduel-ranked-watch:"+account,JSON.stringify({match,time}));} catch {}
+      },
+      invitation: () => sessionStorage.getItem(inviteKey) || "",
+      opened() {
+        sessionStorage.removeItem(inviteKey);
+        const url = new URL(location.href);
+        url.searchParams.delete("duel");
+        history.replaceState(null, "", url);
+      },
+      link(code) {
+        const url = new URL("./", location.href);
+        url.searchParams.set("duel", code);
+        return url.href;
+      },
+      async sendRequest(action, body, reply) {
+        if (mobileSettlement && action.startsWith("rank_")) {
+          let response;
+          try { response = await rankedRequest(action.slice(5),JSON.parse(body)); }
+          catch (e) { response={error:e.message==="請等候雲端存檔同步後再試。" ? e.message : "積分賽暫時無法連線，請重試。"}; }
+          reply(JSON.stringify(response));
+          return;
+        }
+        let result;
+        try {
+          const actions = ["inspect","create","accept","recent","cancel","replay"];
+          if (mobileSettlement) actions.push("finish","direct_create","direct_pending","free_list","free_register","free_withdraw","free_fight","free_block","free_report");
+          if (!actions.includes(action)) throw new Error();
+          if (["create","direct_create","accept","free_register","free_fight"].includes(action)) {
+            await sync();
+            if (pending || sending || conflict) throw new Error("請等候雲端存檔同步後再試。");
+          }
+          const { data } = await client.auth.getSession();
+          if (!active || data.session?.user.id !== account) throw new Error("請重新登入。");
+          if (mobileSettlement && action === "finish") {
+            const {data: judged,error} = await client.functions.invoke("ranked-match",{
+              body:{action:"casual_finish",code:JSON.parse(body).code}
+            });
+            if (error || !judged) throw new Error();
+            result = judged;
+          } else if (mobileSettlement) {
+            const rpc = await client.rpc(action.startsWith("free_") ? "fishduel_free" : "fishduel_friend", { action_name: action, payload: JSON.parse(body) })
+              .abortSignal(AbortSignal.timeout(20000));
+            if (rpc.error || !rpc.data) throw new Error();
+            result = rpc.data;
+            if (action === "replay" && result.state === "done") {
+              const replay = await client.rpc("fishduel_casual_replay",{match_code:result.code});
+              if (replay.error) throw new Error();
+              if (replay.data) {
+                Object.assign(result,replay.data);
+                await attachRewardBalance(result);
+              }
+            }
+          } else {
+            const res = await fetch(duelApi + "/" + action, {
+              method: "POST", redirect: "error", cache: "no-store",
+              headers: { Authorization: "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+              body, signal: AbortSignal.timeout(30000)
+            });
+            result = await res.json();
+            if (!res.ok && !result.error) throw new Error();
+          }
+        } catch (error) {
+          result = { error: ["請重新登入。", "請等候雲端存檔同步後再試。"].includes(error.message) ? error.message : "約戰服務暫時無法連線，請重試。" };
+        }
+        reply(JSON.stringify(result));
+      }
+    };
+  }
+  window.addEventListener("online", sync);
+  window.addEventListener("beforeunload", (event) => {
+    if (active && pending) event.preventDefault();
+  });
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || (session && session.user.id !== account)) {
+      active = false;
+      location.reload();
+    }
+  });
+  setInterval(sync, 8000);
+  void sync();
+  if (conflict) {
+    entryText(message, "請先處理尚未同步的進度。");
+    return;
+  }
+  switchAccount.disabled = true;
+  const pendingCast = "fishduel-care-cast:" + account;
+  if (localStorage.getItem(pendingCast) && !toolsMode) {
+    await new Promise(resolve => careRequest('{"action":"cast"}', result => {
+      if (JSON.parse(result).error && localStorage.getItem(pendingCast)) {
+        entryText(message, "上次釣魚等待同步，請重新載入。");
+        retry.hidden = false;
+      }
+      resolve();
+    }));
+    if (localStorage.getItem(pendingCast)) return;
+  }
+  if (!toolsMode && localStorage.getItem(breedKey)) {
+    try { await breedRequest({action:"confirm",ticket:localStorage.getItem(breedKey)}); }
+    catch {
+      if (localStorage.getItem(breedKey)) {
+        entryText(message,"上次好友配對正在確認，請重新載入。");
+        retry.hidden=false; return;
+      }
+    }
+  }
+  if (!toolsMode) {
+    void breedRequest({action:"list"}).catch(()=>{});
+    try {
+      await settleAccount();
+      const [values] = await Promise.all([
+        careRpc("fishduel_care_affection", {}),
+        pondStatus().catch(readBalance)
+      ]);
+      for (const [id, value] of Object.entries(values)) rememberFish(id, value);
+    } catch { /* Care may be unavailable during rollout. Other game data remains playable. */ }
+  }
+  await startGame(importCheck);
+}
+
+async function startGame(importCheck) {
+  entryText(message, "正在載入遊戲…");
+  try {
+    const canvas = element("canvas");
+    canvas.hidden = false;
+    const fitCanvas = () => {
+      if (window.fishDuelVideo?.isRecording?.()) return;
+      const area = canvas.parentElement.getBoundingClientRect();
+      const width = Math.round(area.width * devicePixelRatio);
+      const height = Math.round(area.height * devicePixelRatio);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+    };
+    canvas.addEventListener("fishduel-capture-ended", fitCanvas);
+    fitCanvas();
+    new ResizeObserver(fitCanvas).observe(canvas.parentElement);
+    await new Engine({ ...window.fishDuelEngineConfig, canvas, canvasResizePolicy: 0 }).startGame();
+    if (importCheck && !(await importCheck)) {
+      canvas.hidden = true;
+      switchAccount.disabled = false;
+      retry.hidden = false;
+      return false;
+    }
+    element("entry").hidden = true;
+    canvas.focus();
+    return true;
+  } catch {
+    element("canvas").hidden = true;
+    switchAccount.disabled = false;
+    entryText(message, "無法啟動遊戲，請重新載入。");
+    retry.hidden = false;
+    return false;
+  }
+}
+
+boot().catch(() => {
+  if (switchAccount.hidden) showGoogleLogin("暫時無法連接登入服務，仍可在此瀏覽器試玩。");
+  else entryText(message, "無法讀取雲端存檔，請重新載入。");
+  switchAccount.disabled = false;
+  retry.hidden = false;
+});
