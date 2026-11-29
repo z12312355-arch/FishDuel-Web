@@ -188,7 +188,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-c2cfd5844ef0cde9.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-724c08ae17cd65cd.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -604,8 +604,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-c2cfd5844ef0cde9.pck":23631688,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-c2cfd5844ef0cde9.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-724c08ae17cd65cd.pck":23652272,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-724c08ae17cd65cd.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -617,6 +617,7 @@
       const close = document.getElementById("battle-video-close");
       let active;
       let downloadUrl;
+      let rewardOperation;
       let audioMix;
       const recordingFps = 30;
       const recordingFormats = [
@@ -681,6 +682,7 @@
       function releaseDownload() {
         if (downloadUrl) URL.revokeObjectURL(downloadUrl);
         downloadUrl = undefined;
+        rewardOperation = undefined;
         download.removeAttribute("href");
         download.hidden = true;
       }
@@ -717,6 +719,23 @@
       }
 
       close.addEventListener("click", () => active ? cancel(true) : closePanel());
+      download.addEventListener("click", async () => {
+        const url = downloadUrl;
+        const cloud = window.fishDuelCloud;
+        if (!url || !download.hasAttribute("href") || cloud?.guest || cloud?.toolsMode ||
+            typeof cloud?.shareReward !== "function") return;
+        rewardOperation ??= crypto.randomUUID();
+        const english = window.fishDuelLanguage?.read() === "en";
+        try {
+          const receipt = await cloud.shareReward(rewardOperation);
+          if (downloadUrl !== url || receipt.coins <= 0) return;
+          status.textContent = english ? `Video ready · +${receipt.coins} coins` : `影片已準備好・＋${receipt.coins} 金幣`;
+        } catch {
+          if (downloadUrl === url) {
+            status.textContent = english ? "Video ready. Save again to retry the reward." : "影片已準備好。再按一次儲存可重試領獎。";
+          }
+        }
+      });
       panel.addEventListener("keydown", event => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -820,7 +839,7 @@
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
   <script src="./fishduel-social-0dd494777a2b017e.js"></script>
-  <script type="module" src="./fishduel-cloud-bdff86fd33a45bfd.js"></script>
+  <script type="module" src="./fishduel-cloud-77f6ee40f1764990.js"></script>
 </body>
 </html>
 
