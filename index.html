@@ -90,15 +90,39 @@
     html[lang=en] h1 img { width: min(48%, 125px); margin: auto; }
   </style>
   <style>
-    #report-dialog { width:min(30rem,calc(100% - 24px)); max-height:90dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; }
-    #report-dialog::backdrop { background:#06121bc9; }
-    #report-dialog form,#report-dialog label { display:grid; gap:8px; }
-    #report-dialog form { gap:16px; }
-    #report-dialog h2,#report-dialog p { margin:0; }
-    #report-dialog textarea,#report-dialog input { font:inherit; max-width:100%; }
-    #report-dialog textarea { width:100%; min-height:6em; background:#091c25; color:inherit; padding:8px; }
-    #report-dialog button { min-height:44px; }
-    :is(#announcements-dialog,#report-inbox) { box-sizing:border-box; width:min(36rem,calc(100% - 24px)); max-height:86dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; padding:clamp(12px,4vw,24px); }
+    :is(#report-dialog,#report-inbox) {
+      width:min(32rem,calc(100% - 24px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+      overflow:auto; overscroll-behavior:contain; padding:clamp(14px,4vw,24px);
+      color:#f5f0e6; color-scheme:dark; background:#101c2b; border:1px solid #415c70; border-radius:10px;
+      box-shadow:0 20px 56px #050a12a8;
+    }
+    #report-dialog::backdrop { background:#06121bd9; }
+    #report-form { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+    #report-dialog h2,#report-dialog p { margin:0; overflow-wrap:anywhere; }
+    #report-title::before { content:""; display:block; width:36px; height:3px; margin-bottom:10px; background:#edc66f; }
+    #report-context,#inbox-status,#inbox-meta { color:#b6c6d3; font-size:.875rem; }
+    .report-field { display:grid; gap:8px; min-width:0; }
+    #report-message {
+      width:100%; min-width:0; min-height:7em; resize:vertical; padding:10px 12px;
+      background:#0b1724; color:inherit; border:1px solid #415c70; border-radius:5px; font:inherit; line-height:1.5;
+    }
+    #report-message:focus-visible { outline:2px solid #edc66f; outline-offset:2px; }
+    .report-actions { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:8px; }
+    .report-action, :is(#report-dialog,#report-inbox) button, #entry #entry-report {
+      min-height:44px; padding:.55em .8em; background:linear-gradient(#2b4351,#162936);
+      color:#f5f0e6; border:1px solid #526776; border-radius:3px; font-weight:650;
+      clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
+      overflow-wrap:anywhere;
+    }
+    :is(#report-dialog,#report-inbox,#entry) .report-action:focus-within,
+    :is(#report-dialog,#report-inbox) button:focus-visible,#entry #entry-report:focus-visible { outline:2px solid #edc66f; outline-offset:-3px; }
+    .report-attachment { position:relative; display:flex; align-items:center; gap:8px; cursor:pointer; }
+    #report-image { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+    .report-attachment:has(input:disabled) { opacity:.55; }
+    #report-filename:not([hidden]) { color:#b6c6d3; font-size:.875rem; overflow-wrap:anywhere; }
+    #report-result:not(:empty),#inbox-status:not(:empty) { background:#172838; border-left:3px solid #65d2bf; padding:8px 10px; }
+    #report-result:empty,#inbox-status:empty { display:none; }
+    #announcements-dialog { box-sizing:border-box; width:min(36rem,calc(100% - 24px)); max-height:86dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; padding:clamp(12px,4vw,24px); }
     :is(#announcements-dialog,#report-inbox)::backdrop { background:#06121bc9; }
     :is(#announcements-dialog,#report-inbox) header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
     :is(#announcements-dialog,#report-inbox) h2, :is(#announcements-dialog,#report-inbox) h3 { margin:0; overflow-wrap:anywhere; }
@@ -110,7 +134,6 @@
     :is(#announcements-dialog,#report-inbox) textarea { min-height:100px; resize:vertical; }
     :is(#announcements-dialog,#report-inbox) button { min-height:44px; }
     #report-inbox nav { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
-    #report-inbox [aria-pressed="true"] { border-color:#dfb879; }
     #inbox-list button { display:block; width:100%; text-align:start; margin:6px 0; overflow-wrap:anywhere; }
     #inbox-list small { display:block; color:#b6c6d3; margin-top:4px; }
     #inbox-detail p { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -118,9 +141,19 @@
     #inbox-zoom:not([hidden]) { width:100%; }
     #inbox-zoom.enlarged { overflow:auto; max-height:58dvh; touch-action:pan-x pan-y; }
     #inbox-zoom.enlarged img { max-width:none; width:180%; }
+    #report-inbox header { flex-wrap:wrap; }
+    #inbox-tabs button { flex:1 1 auto; }
+    #report-inbox [aria-pressed="true"] { color:#ffe2a2; background:#263c46; border-color:#dfb879; box-shadow:inset 0 -2px #edc66f; }
+    #inbox-list button { padding:10px 12px; }
+    #inbox-detail { display:grid; gap:10px; }
+    #inbox-image { max-height:38dvh; object-fit:contain; }
+    #inbox-zoom.enlarged img { max-height:none; }
+    #report-dialog #report-send,#report-inbox #inbox-change {
+      background:linear-gradient(#ffb185,#ff946f); color:#101c2b; border-color:#ffe2b3; font-weight:750;
+    }
+    @media (max-width:340px) { .report-actions { grid-template-columns:minmax(0,1fr); } }
     #announcement-save { background:#ff946f; color:#101c2b; }
     #entry-announcements { margin-top:8px; }
-    #report-send { background:#ff946f; color:#101c2b; }
     #social-panel { width:min(36rem,calc(100% - 16px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); background:#101c2b; color:#f5f0e6; border:1px solid #415c70; border-radius:14px; padding:0; }
     #social-panel[open] { display:flex; flex-direction:column; }
     #social-panel::backdrop { background:#06121bc9; }
@@ -155,15 +188,23 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-eb27b2476b3bf749.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-823574eb51abe24d.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
-      <label><span data-report-label="遇到什麼問題？"></span><textarea id="report-message" required maxlength="1200"></textarea></label>
-      <label><span data-report-label="附上截圖（選填）"></span><input id="report-image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="report-field"><span data-report-label="遇到什麼問題？"></span><textarea id="report-message" required maxlength="1200"></textarea></label>
+      <div class="report-field">
+        <label class="report-action report-attachment">
+          <span data-report-label="附上截圖（選填）"></span>
+          <input id="report-image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="report-filename">
+        </label>
+        <p id="report-filename" hidden></p>
+      </div>
       <p id="report-result" role="status"></p>
-      <button id="report-send" data-report-label="送出回報"></button>
-      <button type="button" id="report-close" data-report-label="關閉"></button>
+      <div class="report-actions">
+        <button id="report-send" data-report-label="送出回報"></button>
+        <button type="button" id="report-close" data-report-label="關閉"></button>
+      </div>
     </form>
   </dialog>
   <dialog id="report-inbox" aria-labelledby="inbox-title">
@@ -563,8 +604,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-eb27b2476b3bf749.pck":23248200,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-eb27b2476b3bf749.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-823574eb51abe24d.pck":23591168,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-823574eb51abe24d.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -779,7 +820,7 @@
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
   <script src="./fishduel-social-0dd494777a2b017e.js"></script>
-  <script type="module" src="./fishduel-cloud-2f82f66c659ac8fb.js"></script>
+  <script type="module" src="./fishduel-cloud-b03ad6a1f3049bd0.js"></script>
 </body>
 </html>
 

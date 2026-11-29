@@ -1,13 +1,15 @@
 [
-  "NotoSansTC-OFL.txt",
   "challenger-92273f45dfc204fa.svg",
   "champion-8817d4c32246aa15.webp",
   "cloud-config.json",
   "fishduel-3f3eaa68ecb221f2.pck",
+  "fishduel-823574eb51abe24d.pck",
   "fishduel-b065c70821f63239.pck",
   "fishduel-ba22389461216d3d.pck",
   "fishduel-cloud-021f8f50d54737cb.js",
+  "fishduel-cloud-2f82f66c659ac8fb.js",
   "fishduel-cloud-a78eebf4718f87f6.js",
+  "fishduel-cloud-b03ad6a1f3049bd0.js",
   "fishduel-cloud-cd9932672dfff3d5.js",
   "fishduel-eb27b2476b3bf749.pck",
   "fishduel-social-0dd494777a2b017e.js",
@@ -20,7 +22,7 @@
   "index.js",
   "index.png",
   "index.wasm",
+  "NotoSansTC-OFL.txt",
   "site.webmanifest",
-  "wordmark-5d60ad6e1f531c93.svg",
-  "fishduel-cloud-2f82f66c659ac8fb.js"
+  "wordmark-5d60ad6e1f531c93.svg"
 ]
