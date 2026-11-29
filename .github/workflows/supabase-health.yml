@@ -1,0 +1,44 @@
+name: Supabase database health
+
+on:
+  schedule:
+    # Taiwan time: 00:47, 08:47 and 16:47.
+    - cron: '47 0,8,16 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/supabase-health.yml']
+
+permissions: {}
+
+jobs:
+  read-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Read published announcements through Supabase
+        shell: pwsh
+        env:
+          SUPABASE_PROBE_URL: https://cpxfavsrpawykhghsydo.supabase.co/rest/v1/rpc/fishduel_announcements
+          # Same public key shipped to browsers. The request runs as anon.
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_wj-S6QC5BrW6PSZK1_enWA_2z5JtFCf
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $response = Invoke-WebRequest -Uri $env:SUPABASE_PROBE_URL -Method Get `
+              -Headers @{ apikey = $env:SUPABASE_PUBLISHABLE_KEY; 'Cache-Control' = 'no-cache' } `
+              -ConnectionTimeoutSeconds 5 -OperationTimeoutSeconds 15 -MaximumRedirection 0
+            $rows = ConvertFrom-Json -InputObject $response.Content -NoEnumerate
+            if ($response.StatusCode -ne 200 -or $rows -isnot [array]) {
+              throw 'Unexpected database response'
+            }
+            foreach ($row in $rows) {
+              if ($null -eq $row -or !$row.id -or !$row.published_at) {
+                throw 'Unexpected announcement row'
+              }
+            }
+          } catch {
+            Write-Output '::error::Supabase published-announcement read failed.'
+            exit 1
+          }
+          Write-Output 'Supabase database read succeeded.'
