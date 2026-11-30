@@ -188,7 +188,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-16e170d4ab7cbb0e.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-e23d8012f1b3b941.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -605,8 +605,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-16e170d4ab7cbb0e.pck":23773060,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-16e170d4ab7cbb0e.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fishduel-e23d8012f1b3b941.pck":23773108,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-e23d8012f1b3b941.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -621,6 +621,11 @@
       let rewardOperation;
       let audioMix;
       const recordingFps = 30;
+      const appleCapture = navigator.vendor === "Apple Computer, Inc." || /iPhone|iPad|iPod/.test(navigator.userAgent);
+      const localized = (zh, en) => window.fishDuelLanguage?.read() === "en" ? en : zh;
+      const cancelLabel = () => localized("取消", "Cancel");
+      const closeLabel = () => localized("關閉", "Close");
+      const recordingFailed = () => localized("錄製失敗，請再試一次。", "Recording failed. Please try again.");
       const recordingFormats = [
         "video/mp4;codecs=avc1,mp4a.40.2",
         "video/mp4;codecs=avc1.420028,mp4a.40.2",
@@ -672,7 +677,10 @@
           if (active !== session || session.recorder.state !== "recording") return;
           // Allow for display refresh jitter without skipping every other frame.
           if (now + 2 >= nextFrame) {
-            track.requestFrame();
+            try { track.requestFrame(); } catch {
+              cancel(true, recordingFailed());
+              return;
+            }
             nextFrame = Math.max(nextFrame + interval, now);
           }
           session.animation = requestAnimationFrame(capture);
@@ -702,10 +710,13 @@
 
       function endSession(session) {
         active = undefined;
+        clearTimeout(session.deadline);
         if (session.animation !== undefined) cancelAnimationFrame(session.animation);
         canvas.inert = false;
-        if (session.recorder.state !== "inactive") session.recorder.stop();
-        session.mix.disconnect(session.audio);
+        if (session.recorder.state !== "inactive") {
+          try { session.recorder.stop(); } catch {}
+        }
+        try { session.mix.disconnect(session.audio); } catch {}
         session.stream.getTracks().forEach(track => track.stop());
         canvas.dispatchEvent(new Event("fishduel-capture-ended"));
       }
@@ -714,9 +725,9 @@
         if (!active) return;
         const session = active;
         endSession(session);
-        if (notifyGame && !session.finished) session.onCancel();
-        if (message) showStatus(message, "關閉");
+        if (message) showStatus(message, closeLabel());
         else closePanel();
+        if (notifyGame && !session.finished) session.onCancel();
       }
 
       close.addEventListener("click", () => active ? cancel(true) : closePanel());
@@ -744,7 +755,7 @@
         }
       });
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) cancel(true, "錄製已中止，請留在遊戲畫面再試一次。");
+        if (document.hidden) cancel(true, localized("錄製已中止，請留在遊戲畫面再試一次。", "Recording stopped. Keep the game on screen and try again."));
       });
 
       window.fishDuelVideo = {
@@ -756,39 +767,41 @@
             && typeof window.AudioContext.prototype.createMediaStreamDestination === "function"
             && recordingFormats.some(type => MediaRecorder.isTypeSupported(type));
         },
-        start(filename, onCancel) {
+        start(filename, onCancel, replaySeconds) {
           if (active || !this.isSupported()) return false;
           releaseDownload();
           const mix = audioMix;
           if (!mix || mix.context.state === "closed") {
-            showStatus("遊戲音訊尚未準備好，請再試一次。", "關閉");
+            showStatus(localized("遊戲音訊尚未準備好，請再試一次。", "Game audio is not ready. Please try again."), closeLabel());
             return false;
           }
           let stream;
           let audio;
+          let session;
           try {
             const videoBitsPerSecond = fitRecordingCanvas();
-            const manualFrames = typeof window.CanvasCaptureMediaStreamTrack?.prototype.requestFrame === "function";
+            // Use the canvas's native frame cadence on Apple WebKit.
+            const manualFrames = !appleCapture && typeof window.CanvasCaptureMediaStreamTrack?.prototype.requestFrame === "function";
             stream = canvas.captureStream(manualFrames ? 0 : recordingFps);
             const audioDestination = mix.context.createMediaStreamDestination();
-            mix.connect(audioDestination);
             audio = audioDestination;
+            mix.connect(audio);
             stream.addTrack(audio.stream.getAudioTracks()[0]);
             const recorder = startRecorder(stream, videoBitsPerSecond);
-            const session = { recorder, stream, mix, audio, onCancel };
+            session = { recorder, stream, mix, audio, onCancel };
             const chunks = [];
             recorder.addEventListener("dataavailable", event => {
               if (event.data.size > 0) chunks.push(event.data);
             });
             recorder.addEventListener("error", () => {
-              if (active === session) cancel(true, "錄製失敗，請再試一次。");
+              if (active === session) cancel(true, recordingFailed());
             });
             recorder.addEventListener("stop", () => {
               if (active !== session) return;
               endSession(session);
-              if (!session.finished) session.onCancel();
               if (!session.finished || chunks.length === 0) {
-                showStatus("錄製失敗，請再試一次。", "關閉");
+                showStatus(recordingFailed(), closeLabel());
+                if (!session.finished) session.onCancel();
                 return;
               }
               const type = chunks.find(chunk => chunk.type)?.type || recorder.mimeType;
@@ -796,37 +809,52 @@
               downloadUrl = URL.createObjectURL(new Blob(chunks, { type }));
               download.href = downloadUrl;
               download.download = filename + (mp4 ? ".mp4" : ".webm");
-              download.textContent = mp4 ? "儲存 MP4" : "儲存 WebM";
+              download.textContent = mp4 ? localized("儲存 MP4", "Save MP4") : localized("儲存 WebM", "Save WebM");
               download.hidden = false;
-              showStatus(mp4 ? "MP4 影片已準備好" : "此瀏覽器未能錄製 MP4，WebM 影片已準備好。", "關閉");
-              download.click();
+              showStatus(localized("影片已準備好，請儲存。", "Video ready. Tap to save."), closeLabel());
+              // iOS can require a fresh user gesture after the async encode.
+              if (!appleCapture) download.click();
             });
             active = session;
+            const replayLimit = (2 * Math.max(0, Number(replaySeconds) || 90) + 30) * 1000;
+            session.deadline = setTimeout(() => cancel(true, localized("錄製逾時，請再試一次。", "Recording timed out. Please try again.")), replayLimit);
             if (manualFrames) captureFrames(session, stream.getVideoTracks()[0]);
             if (mix.context.state !== "running") {
               mix.context.resume().catch(() => {
-                if (active === session) cancel(true, "遊戲音訊無法啟動，請再試一次。");
+                if (active === session) cancel(true, localized("遊戲音訊無法啟動，請再試一次。", "Game audio could not start. Please try again."));
               });
             }
             canvas.inert = true;
-            showStatus("正在錄製完整對戰…", "取消");
+            showStatus(localized("正在錄製完整對戰…", "Recording the full battle…"), cancelLabel());
             close.focus();
             return true;
           } catch {
-            if (audio) {
-              mix.disconnect(audio);
-              audio.stream.getAudioTracks().forEach(track => track.stop());
+            if (session && active === session) {
+              endSession(session);
+            } else {
+              if (audio) {
+                try { mix.disconnect(audio); } catch {}
+                audio.stream.getAudioTracks().forEach(track => track.stop());
+              }
+              if (stream) stream.getVideoTracks().forEach(track => track.stop());
+              canvas.dispatchEvent(new Event("fishduel-capture-ended"));
             }
-            if (stream) stream.getTracks().forEach(track => track.stop());
-            canvas.dispatchEvent(new Event("fishduel-capture-ended"));
-            showStatus("這個瀏覽器無法開始錄製。", "關閉");
+            showStatus(localized("這個瀏覽器無法開始錄製。", "This browser could not start recording."), closeLabel());
             return false;
           }
         },
         finish() {
-          if (!active || active.recorder.state === "inactive") return;
-          active.finished = true;
-          active.recorder.stop();
+          const session = active;
+          if (!session || session.finished) return;
+          session.finished = true;
+          clearTimeout(session.deadline);
+          showStatus(localized("正在處理影片…", "Preparing the video…"), cancelLabel());
+          session.deadline = setTimeout(() => cancel(false, localized("影片處理逾時，請再試一次。", "Video processing timed out. Please try again.")), 15000);
+          try {
+            if (session.recorder.state !== "inactive") session.recorder.stop();
+          } catch {
+            cancel(false, recordingFailed());
+          }
         },
         cancel() {
           cancel(false);
