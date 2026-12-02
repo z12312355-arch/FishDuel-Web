@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>積分賽分析｜我的魚最強</title>
+  <link rel="stylesheet" href="./ranked-admin.css">
+  <script type="module" src="./ranked-admin.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="product">我的魚最強</p><h1>積分賽分析</h1></div>
+      <div class="header-actions"><span id="source" class="caption">管理員報表</span><a href="./">回遊戲</a></div>
+    </header>
+    <section id="access" class="notice" aria-live="polite" hidden></section>
+    <div id="workspace" hidden>
+      <form id="filters" class="filters">
+        <label>開始日期<input id="from" type="date" required></label>
+        <label>結束日期<input id="through" type="date" required></label>
+        <label>對戰類型<select id="mode"><option value="human">真人積分</option><option value="bot">電腦新秀賽</option></select></label>
+        <label>規則版本<select id="rules"><option value="">最新適用版本</option></select></label>
+        <label>比較維度<select id="dimension">
+          <option value="training">屬性練法</option><option value="species">魚種</option><option value="body">體型</option>
+          <option value="passive">被動</option><option value="skills">雙招</option><option value="ultimate">必殺技</option>
+          <option value="build">完整配置</option></select></label>
+        <details><summary>賽前積分篩選</summary><div class="rating">
+          <label>雙方最低積分<input id="rating-min" type="number" step="1" placeholder="不限"></label>
+          <label>雙方最高積分<input id="rating-max" type="number" step="1" placeholder="不限"></label>
+          <label>雙方最大積分差<input id="rating-gap" type="number" min="0" step="1" placeholder="不限"></label>
+        </div></details>
+        <details><summary>指定自己與對手</summary><div class="rating">
+          <label>自己魚種<select id="actor-species"><option value="">全部</option><option value="common_goldfish">金魚</option><option value="shark">鯊魚</option></select></label>
+          <label>自己出場招式<select id="actor-skill"><option value="">全部</option></select></label>
+          <label>對手練法<select id="rival-training"><option value="">全部</option></select></label>
+        </div></details>
+        <button class="primary" type="submit">更新統計</button>
+      </form>
+      <p id="status" role="status">正在載入…</p>
+      <section id="results" hidden>
+        <dl class="metrics">
+          <div><dt>已納入對戰</dt><dd id="matches">0</dd></div>
+          <div><dt>獨立玩家</dt><dd id="players">0</dd></div>
+          <div><dt>總出場數</dt><dd id="appearances">0</dd></div>
+        </dl>
+        <section class="panel" aria-labelledby="lineup-title">
+          <div class="panel-heading"><h2 id="lineup-title">出場與勝率</h2><span class="caption">可點欄名排序</span></div>
+          <div class="scroll lineup-scroll"><table id="lineup"><caption class="sr-only">各組出場數、獨立玩家與勝率</caption><thead></thead><tbody></tbody></table></div>
+        </section>
+        <section class="panel" aria-labelledby="matrix-title">
+          <div class="panel-heading"><div><h2 id="matrix-title">對陣勝率</h2><p class="caption">左側對上方 · 點表頭排序 · 點數字看勝敗和</p></div></div>
+          <div id="matrix-pages" class="pages" hidden>
+            <label>列方顯示範圍<select id="row-page"></select></label>
+            <label>對手顯示範圍<select id="col-page"></select></label>
+          </div>
+          <div class="scroll matrix-scroll"><table id="matrix"><caption class="sr-only">每格顯示列方勝率與出場數</caption><thead></thead><tbody></tbody></table></div>
+          <p id="match-detail" class="match-detail caption" aria-live="polite">全表平均以所有符合篩選的對手計算，和局計入總場數。</p>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
