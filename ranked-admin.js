@@ -259,6 +259,28 @@ async function start() {
           notice("登入已結束，請回遊戲重新登入。");
         }
       });
+      async function refreshActivity() {
+        const button = $("refresh-overview");
+        button.disabled = true;
+        try {
+          const {data,error} = await client.rpc("fishduel_activity_overview");
+          if (error) throw error;
+          const date = value => new Date(value).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+          $("active-day").textContent = data.active_day;
+          $("active-week").textContent = data.active_week;
+          $("signed-day").textContent = data.signed_day;
+          $("saved-players").textContent = data.saved;
+          for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = data[id] ?? "—";
+          $("activity-time").textContent = (data.latest ? "最近對戰活動 " + date(data.latest) : "近 7 天沒有對戰活動") + "　·　更新於 " + date(data.as_of) + "（台灣時間）";
+        } catch (error) {
+          if (error.code === "42501") { $("overview").hidden = true; return; }
+          for (const id of ["active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = "—";
+          $("activity-time").textContent = "無法讀取玩家概況，請重新整理。";
+        } finally { button.disabled = false; }
+        $("overview").hidden = false;
+      }
+      $("refresh-overview").addEventListener("click",refreshActivity);
+      void refreshActivity();
       rpc = async options => {
         const {data,error} = await client.rpc("fishduel_ranked_analytics",options);
         if (error) throw error;

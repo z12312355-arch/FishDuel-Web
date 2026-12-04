@@ -16,6 +16,26 @@
     </header>
     <section id="access" class="notice" aria-live="polite" hidden></section>
     <div id="workspace" hidden>
+      <section id="overview" class="panel" hidden>
+        <div class="panel-heading"><h2>玩家概況</h2><button type="button" id="refresh-overview">重新整理</button></div>
+        <dl class="metrics">
+          <div><dt>近 24 小時有對戰活動</dt><dd id="active-day">—</dd></div>
+          <div><dt>近 7 天有對戰活動</dt><dd id="active-week">—</dd></div>
+          <div><dt>近 24 小時登入</dt><dd id="signed-day">—</dd></div>
+          <div><dt>累計有雲端存檔</dt><dd id="saved-players">—</dd></div>
+        </dl>
+        <p class="caption">按帳號去重，排除管理員與訪客。對戰活動計入參加單人盃賽、進入積分賽、發起自由挑戰或好友約戰。</p>
+        <p class="caption" id="activity-time" role="status"></p>
+        <dl class="metrics">
+          <div><dt>近 5 分鐘前景玩家</dt><dd id="visible_players">—</dd></div>
+          <div><dt>近 5 分鐘前景訪客</dt><dd id="visible_guests">—</dd></div>
+          <div><dt>近 24 小時訪客進魚缸</dt><dd id="guest_day">—</dd></div>
+          <div><dt>近 24 小時訪客有操作</dt><dd id="guest_actions">—</dd></div>
+          <div><dt>近 24 小時主動自由挑戰人數</dt><dd id="free_players">—</dd></div>
+          <div><dt>近 24 小時自由挑戰場次</dt><dd id="free_matches">—</dd></div>
+        </dl>
+        <p class="caption">訪客依瀏覽器估算。操作包含投餵、訓練或釣魚。近 5 分鐘只計遊戲分頁在前景且已進入魚缸的工作階段；自由挑戰只計主動挑戰方。</p>
+      </section>
       <form id="filters" class="filters">
         <label>開始日期<input id="from" type="date" required></label>
         <label>結束日期<input id="through" type="date" required></label>
