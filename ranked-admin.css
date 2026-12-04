@@ -14,7 +14,7 @@ a{color:var(--accent)}
 #status{margin:13px 0;min-height:1.4em}
 .filters,.rating{display:flex;align-items:end;flex-wrap:wrap;gap:12px}
 .filters{padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
-label{display:grid;gap:4px;font-size:13px}
+label{display:grid;gap:4px;font-size:14px}
 input,select,button{font:inherit;color:inherit}
 input,select{min-height:39px;max-width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--background)}
 input[type=number]{width:8rem}
@@ -51,3 +51,7 @@ td.empty{color:var(--muted)}
 .empty-row{text-align:left;color:var(--muted)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:540px){.filters>*{flex:1 1 130px;min-width:0}.filters details{flex-basis:100%}.matrix-scroll{max-height:65vh}th,td{padding:5px 7px}}
+@media(pointer:coarse){
+  input,select,button,summary,.primary,th button,td button{min-height:44px}
+  input,select{font-size:16px}
+}
