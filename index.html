@@ -86,6 +86,12 @@
     #entry-audio input[type=range] { grid-column:1 / -1; width:100%; margin:0; height:44px; }
     #entry #entry-back { width:auto; min-width:64px; border-radius:6px; }
     @media (min-width: 1051px) and (min-height: 601px) {
+      #entry-content { display:grid; grid-template-columns:100%; align-content:safe center; padding:16px 0; }
+      .menu { width:clamp(480px,28vw,520px); padding-bottom:0; }
+      #entry .menu button { min-height:48px; }
+      #entry :is(#guest-play,#enter-game,#guest-import,#sign-in:not(.secondary)) { min-height:52px; font-size:18px; }
+      #guest-note { font-size:15px; }
+      #load-progress { height:14px; }
       #entry-audio header { align-items:stretch; padding-top:0; padding-left:max(16px,calc((100% - 60rem)/2)); }
       #entry-audio h2 { align-self:center; }
       .entry-options { max-width:60rem; display:grid; grid-template-columns:1fr 1.4fr; align-items:start; gap:12px 20px; }
@@ -197,7 +203,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-1af166b03f795186.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-08d3de920f88299d.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -616,8 +622,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-1af166b03f795186.pck":23829172,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-1af166b03f795186.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-08d3de920f88299d.pck":23829652,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-08d3de920f88299d.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
