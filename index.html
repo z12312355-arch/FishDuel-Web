@@ -203,8 +203,9 @@
     #social-panel button,#social-panel select,#social-panel input:not([type=checkbox]) { min-height:44px; }
     .social-row input:not([type=checkbox]) { flex:1 1 6rem; }
     #social-panel .social-id { font:700 1.15rem ui-monospace, monospace; letter-spacing:.06em; flex:1; }
-    #social-panel .social-stat { display:grid; grid-template-columns:3em minmax(0,1fr) 3ch; gap:8px; align-items:center; }
-    html[lang="en"] #social-panel .social-stat { grid-template-columns:5.5em minmax(0,1fr) 3ch; }
+    #social-panel .social-stat { display:grid; grid-template-columns:1.25em 3em minmax(0,1fr) 3ch; gap:6px; align-items:center; }
+    #social-panel .social-stat svg { width:1.25em; height:1.25em; color:var(--stat); }
+    html[lang="en"] #social-panel .social-stat { grid-template-columns:1.25em 5.5em minmax(0,1fr) 3ch; }
     #social-panel progress { appearance:none; width:100%; height:8px; border:0; border-radius:5px; overflow:hidden; background:#101c2b; }
     #social-panel progress::-webkit-progress-bar { background:#101c2b; }
     #social-panel progress::-webkit-progress-value { background:var(--stat); }
@@ -224,7 +225,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-b107a8cb398024cf.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-592e4d24c25f3965.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -676,8 +677,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-b107a8cb398024cf.pck":23837492,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-b107a8cb398024cf.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-592e4d24c25f3965.pck":23841124,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-592e4d24c25f3965.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -938,7 +939,7 @@
     <nav aria-label="好友功能" hidden></nav>
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
-  <script src="./fishduel-social-31962e5653c02155.js"></script>
+  <script src="./fishduel-social-d91ff2e824cb5cd4.js"></script>
   <script type="module" src="./fishduel-cloud-5638703d381ace8b.js"></script>
 </body>
 </html>
