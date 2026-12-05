@@ -271,13 +271,10 @@ async function start() {
           $("signed-day").textContent = data.signed_day;
           $("saved-players").textContent = data.saved;
           for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = data[id] ?? "—";
-          for (const id of ["starter_play","starter_picker","starter_home","starter_meal"]) {
-            $(id).textContent = "onboarding" in data ? data.onboarding?.[id] ?? 0 : "—";
-          }
           $("activity-time").textContent = (data.latest ? "最近對戰活動 " + date(data.latest) : "近 7 天沒有對戰活動") + "　·　更新於 " + date(data.as_of) + "（台灣時間）";
         } catch (error) {
           if (error.code === "42501") { $("overview").hidden = true; return; }
-          for (const id of ["active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches","starter_play","starter_picker","starter_home","starter_meal"]) $(id).textContent = "—";
+          for (const id of ["active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = "—";
           $("activity-time").textContent = "無法讀取玩家概況，請重新整理。";
         } finally { button.disabled = false; }
         $("overview").hidden = false;
