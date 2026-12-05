@@ -59,6 +59,11 @@
     button:disabled { opacity: .55; }
     canvas { touch-action: none; display: block; outline: 0; position: absolute; inset: 0; width: 100%; height: 100%; }
     @media (any-pointer: coarse) {
+      body:has(#canvas:not([hidden])) {
+        position: relative;
+        top: var(--game-visible-top, 0px);
+        height: min(100dvh, var(--game-visible-height, 100dvh));
+      }
       /* Godot focuses these DOM controls to open the keyboard. Small fonts trigger focus zoom. */
       main > :is(input, textarea) { font-size: 16px; max-width: 100%; max-height: 100%; }
       main > .ime[contenteditable] { font-size: 16px !important; }
@@ -205,10 +210,21 @@
     #social-panel progress::-webkit-progress-value { background:var(--stat); }
     #social-panel progress::-moz-progress-bar { background:var(--stat); }
     #social-panel label { display:flex; gap:8px; align-items:center; min-height:44px; }
+    @media (any-pointer: coarse) {
+      body[data-keyboard-inset] :is(#social-panel,#report-dialog,#announcements-dialog)[open] {
+        top: calc(var(--game-visible-top) + env(safe-area-inset-top) + 6px);
+        bottom: calc(100% - var(--game-visible-top) - var(--game-visible-height) + env(safe-area-inset-bottom) + 6px);
+        max-height: max(0px, calc(var(--game-visible-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px));
+        overflow-y: auto;
+      }
+      /* The header and navigation must also scroll when the keyboard leaves only a few rows. */
+      body[data-keyboard-inset] #social-panel[open] { display: block; }
+      body[data-keyboard-inset] #social-panel .social-content { overflow: visible; }
+    }
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-08d3de920f88299d.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.1.1" data-build="fishduel-6a08a5761229c0e6.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -308,6 +324,38 @@
   <aside id="save-state" role="status" hidden></aside>
   <script>
     (() => {
+      const viewport = window.visualViewport;
+      if (!viewport) return;
+      const style = document.body.style;
+      function revealDialogField() {
+        const field = document.activeElement;
+        if (document.body.hasAttribute("data-keyboard-inset") && field?.matches("dialog[open] :is(input,textarea,select)")) {
+          field.scrollIntoView({block:"nearest",inline:"nearest"});
+        }
+      }
+      function fitVisibleGame() {
+        // Safari's keyboard can pan and shrink the visual viewport without resizing the page.
+        const normalScale = Math.abs(viewport.scale - 1) < 0.01 && viewport.height > 0;
+        document.body.toggleAttribute("data-keyboard-inset", normalScale && viewport.height + 1 < document.documentElement.clientHeight);
+        if (normalScale) {
+          style.setProperty("--game-visible-height", viewport.height + "px");
+          style.setProperty("--game-visible-top", viewport.offsetTop + "px");
+        } else {
+          style.removeProperty("--game-visible-height");
+          style.removeProperty("--game-visible-top");
+        }
+      }
+      viewport.addEventListener("resize", () => {
+        fitVisibleGame();
+        requestAnimationFrame(revealDialogField);
+      });
+      viewport.addEventListener("scroll", fitVisibleGame);
+      document.addEventListener("focusin", revealDialogField);
+      fitVisibleGame();
+    })();
+  </script>
+  <script>
+    (() => {
       const english = {
         "追獵": "Pursuit",
         "裂甲重咬": "Armor Breaker",
@@ -368,6 +416,7 @@
         "請複製邀請連結": "Copy the invite link.",
         "輸入朋友的分享碼，查看邀請人後再確認。每個帳號只能使用一次。完成兩場指定首勝，你和朋友各拿 1,200 金幣。": "Enter a friend’s code, check who invited you, then confirm. Each account can use one code. Win both listed matches for the first time to earn 1,200 coins each.",
         "輸入朋友的分享碼": "Enter a friend’s referral code",
+        "MK 後面的 8 位數字": "8 digits after MK",
         "查看邀請": "Review invitation",
         "確認使用分享碼": "Confirm referral",
         "已接受邀請": "Invitation accepted",
@@ -627,8 +676,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-08d3de920f88299d.pck":23829652,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-08d3de920f88299d.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-6a08a5761229c0e6.pck":23831236,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-6a08a5761229c0e6.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -889,7 +938,7 @@
     <nav aria-label="好友功能" hidden></nav>
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
-  <script src="./fishduel-social-1f9fd6399cbf048e.js"></script>
+  <script src="./fishduel-social-31962e5653c02155.js"></script>
   <script type="module" src="./fishduel-cloud-5638703d381ace8b.js"></script>
 </body>
 </html>

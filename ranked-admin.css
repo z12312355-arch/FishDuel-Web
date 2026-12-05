@@ -51,7 +51,9 @@ td.empty{color:var(--muted)}
 .empty-row{text-align:left;color:var(--muted)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:540px){.filters>*{flex:1 1 130px;min-width:0}.filters details{flex-basis:100%}.matrix-scroll{max-height:65vh}th,td{padding:5px 7px}}
-@media(pointer:coarse){
+@media(any-pointer:coarse){
+  body{position:fixed;inset:var(--report-top,0px) 0 auto;height:var(--report-height,100dvh)}
+  main{height:100%;overflow:auto;scroll-padding:8px}
   input,select,button,summary,.primary,th button,td button{min-height:44px}
   input,select{font-size:16px}
 }

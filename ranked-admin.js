@@ -1,4 +1,20 @@
 const $ = id => document.getElementById(id);
+// Keep the report's scroll area within Safari's keyboard and accessory bar.
+function fitKeyboard() {
+  const view = window.visualViewport;
+  if (!view || !matchMedia("(any-pointer: coarse)").matches) return;
+  const clipped = Math.abs(view.scale - 1) < 0.01 && view.height > 0 && view.height + 1 < document.documentElement.clientHeight;
+  document.body.style.setProperty("--report-top", (clipped ? view.offsetTop : 0) + "px");
+  document.body.style.setProperty("--report-height", clipped ? view.height + "px" : "100dvh");
+  if (!clipped) return;
+  requestAnimationFrame(() => {
+    const field = document.activeElement;
+    if (field?.matches("#filters :is(input,select)")) field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+  });
+}
+window.visualViewport?.addEventListener("resize", fitKeyboard);
+window.visualViewport?.addEventListener("scroll", fitKeyboard);
+document.addEventListener("focusin", fitKeyboard);
 const number = new Intl.NumberFormat("zh-TW");
 const formatDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei" });
 const today = new Date();
