@@ -58,6 +58,11 @@
     #save-state { padding: 8px 16px; background: #24343d; text-align: center; }
     button:disabled { opacity: .55; }
     canvas { touch-action: none; display: block; outline: 0; position: absolute; inset: 0; width: 100%; height: 100%; }
+    @media (any-pointer: coarse) {
+      /* Godot focuses these DOM controls to open the keyboard. Small fonts trigger focus zoom. */
+      main > :is(input, textarea) { font-size: 16px; max-width: 100%; max-height: 100%; }
+      main > .ime[contenteditable] { font-size: 16px !important; }
+    }
     #battle-video { position: absolute; z-index: 2; inset: auto 0 0; margin: 0 auto; width: fit-content; max-width: 100%; padding: 8px 12px; background: #101c2b; border: 1px solid #60778a; border-radius: 8px; }
     #battle-video a { color: #f8cb83; padding: .55em; }
     #battle-video button { min-height: 44px; }
