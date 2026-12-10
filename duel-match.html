@@ -5,8 +5,8 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a202b;color:#eef5eb;font:1rem/1.5 system-ui,sans-serif}main{position:relative;width:100%;height:100%}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}#entry{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#0a202b;padding:20px}#entry[hidden]{display:none}h1{font-size:1.8rem;margin:0 0 20px}button{padding:.8rem 1.8rem;background:#ffc584;border:0;border-radius:5px;color:#17262e;font-size:1.1rem;font-weight:700;cursor:pointer}a{color:#a4dbd5;margin:1rem}p{margin:.5rem}
 @media(any-pointer:coarse){body{position:relative;top:var(--game-visible-top,0px);height:min(100dvh,var(--game-visible-height,100dvh))}}
-</style><main><canvas id="canvas" tabindex="0"></canvas><section id="entry"><h1 id="title"></h1><button id="guest-play">開始試戰</button><p id="status" aria-live="polite"></p><a href="duel-review.html">返回試玩選單</a></section></main>
-<script src="index.js"></script><script>
+</style><main><canvas id="canvas" tabindex="0"></canvas><section id="entry"><h1 id="title">戰鬥試玩</h1><button id="guest-play" disabled>開始試戰</button><p id="status" aria-live="polite">正在準備試戰…</p><a href="duel-review.html">返回試玩選單</a></section></main>
+<script src="index.js?v=0ee02904489ca4e4"></script><script>
 const skill = new URLSearchParams(location.search).get("skill") === "counter" ? "counter" : "volley";
 window.fishDuelDuelFX = {skill, returnTo:"duel-review.html"};
 window.fishDuelVideo = {audioOutput:context=>context.destination,isSupported:()=>false,isRecording:()=>false};
@@ -59,11 +59,17 @@ document.getElementById("guest-play").onclick = async function() {
   statusLine.textContent = "正在載入試戰…";
   try {
     fit();
-    await new Engine({executable:"index",mainPack:"duel-sample-401f764a14ac5e90.pck",canvas,canvasResizePolicy:0,persistentPaths:[],onProgress:(done,total)=>{
+    await new Engine({executable:"index",mainPack:"duel-sample-401f764a14ac5e90.pck",canvas,canvasResizePolicy:0,persistentPaths:[],fileSizes:{"index.wasm":39513091,"duel-sample-401f764a14ac5e90.pck":32499180},onProgress:(done,total)=>{
       if(total>0)statusLine.textContent="正在載入試戰 "+Math.round(100*done/total)+"%";
     }}).startGame();
     document.getElementById("entry").hidden = true;
     canvas.focus();
   } catch (error) {statusLine.textContent="載入失敗，請重新整理再試。"; console.error(error);}
 };
+if (typeof Engine === "function") {
+  document.getElementById("guest-play").disabled = false;
+  statusLine.textContent = "";
+} else {
+  statusLine.textContent = "載入失敗，請重新整理再試。";
+}
 </script></html>
