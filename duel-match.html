@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>戰鬥試玩 · 我的魚最強</title>
+<link rel="icon" href="index.icon.png">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0a202b;color:#eef5eb;font:1rem/1.5 system-ui,sans-serif}main{position:relative;width:100%;height:100%}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}#entry{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#0a202b;padding:20px}#entry[hidden]{display:none}h1{font-size:1.8rem;margin:0 0 20px}button{padding:.8rem 1.8rem;background:#ffc584;border:0;border-radius:5px;color:#17262e;font-size:1.1rem;font-weight:700;cursor:pointer}a{color:#a4dbd5;margin:1rem}p{margin:.5rem}
+@media(any-pointer:coarse){body{position:relative;top:var(--game-visible-top,0px);height:min(100dvh,var(--game-visible-height,100dvh))}}
+</style><main><canvas id="canvas" tabindex="0"></canvas><section id="entry"><h1 id="title"></h1><button id="guest-play">開始試戰</button><p id="status" aria-live="polite"></p><a href="duel-review.html">返回試玩選單</a></section></main>
+<script src="index.js"></script><script>
+const skill = new URLSearchParams(location.search).get("skill") === "counter" ? "counter" : "volley";
+window.fishDuelDuelFX = {skill, returnTo:"duel-review.html"};
+window.fishDuelVideo = {audioOutput:context=>context.destination,isSupported:()=>false,isRecording:()=>false};
+let audioSettings = "{}";
+let language = "zh_TW";
+window.fishDuelCloud = {guest:true,playbackAdmin:false,requestSignOut:()=>location.replace("duel-review.html")};
+window.fishDuelEntryAudio = {read:()=>audioSettings,write:value=>{audioSettings=value}};
+window.fishDuelLanguage = {read:()=>language,write:value=>{language=value}};
+window.fishDuelActivity = {record(){}};
+window.fishDuelSocial = {watchInvites(){},unwatchInvites(){}};
+window.fishDuelFriends = {mobileSettlement:false,invitation:()=>"",opened(){},leaveRanked(){},sendRequest(_action,_payload,reply){reply(JSON.stringify({ok:false,error:"offline"}))}};
+let lastGameFrame = -Infinity;
+    window.fishDuelScheduleFrame = function schedule(run, loop) {
+      loop.requestAnimationFrame(function frame(time) {
+        let fps = 0;
+        if (window.fishDuelBattleActive) fps = window.fishDuelBattleFps === 60 ? 60 : 30;
+        else if (window.fishDuelTankActive || window.fishDuelFishingActive) fps = 30;
+        else if (window.fishDuelCompetitionActive) fps = 20;
+        if (fps && Number.isFinite(time)) {
+          if (time - lastGameFrame < 1000 / fps - 1) {
+            loop.requestAnimationFrame(frame);
+            return;
+          }
+          lastGameFrame = time;
+        } else {
+          lastGameFrame = -Infinity;
+        }
+        run(time);
+      });
+    };
+const canvas = document.getElementById("canvas");
+const statusLine = document.getElementById("status");
+document.getElementById("title").textContent = skill === "counter" ? "反擊" : "渦流連牙";
+function fit() {
+  const viewport = window.visualViewport;
+  if (viewport && Math.abs(viewport.scale-1)<0.01) {
+    document.body.style.setProperty("--game-visible-height",viewport.height+"px");
+    document.body.style.setProperty("--game-visible-top",viewport.offsetTop+"px");
+  }
+  const area = canvas.getBoundingClientRect();
+  const w = Math.round(area.width * devicePixelRatio), h = Math.round(area.height * devicePixelRatio);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+addEventListener("resize",fit);
+window.visualViewport?.addEventListener("resize",fit);
+window.visualViewport?.addEventListener("scroll",fit);
+document.getElementById("guest-play").onclick = async function() {
+  this.disabled = true;
+  statusLine.textContent = "正在載入試戰…";
+  try {
+    fit();
+    await new Engine({executable:"index",mainPack:"duel-sample-401f764a14ac5e90.pck",canvas,canvasResizePolicy:0,persistentPaths:[],onProgress:(done,total)=>{
+      if(total>0)statusLine.textContent="正在載入試戰 "+Math.round(100*done/total)+"%";
+    }}).startGame();
+    document.getElementById("entry").hidden = true;
+    canvas.focus();
+  } catch (error) {statusLine.textContent="載入失敗，請重新整理再試。"; console.error(error);}
+};
+</script></html>
