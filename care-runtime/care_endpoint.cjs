@@ -30,8 +30,10 @@ module.exports = async function settle(req,res) {
     const secret = process.env.CARE_REFEREE_SECRET;
     if (!await verify(secret,"request",body,req.headers["x-care-signature"])) return res.status(403).end();
     const {nonce,time,job} = JSON.parse(body);
-    if (!Number.isSafeInteger(time) || Math.abs(Date.now()-time)>60000 || !["cup","inspect","pond_cast","rank_verify","rank_context","rank_ancestry","rank_battle","breed_parent","breed_child"].includes(job.action)) return res.status(403).end();
-    const result = await calculate(job,await getRuntime());
+    if (!Number.isSafeInteger(time) || Math.abs(Date.now()-time)>60000 || !["cup","inspect","pond_cast","rank_verify","rank_context","rank_ancestry","rank_battle","breed_parent","breed_child","admin_fish_names"].includes(job.action)) return res.status(403).end();
+    const engine = await getRuntime();
+    const result = await calculate(job,job.action === "admin_fish_names"
+      ? {...engine,script:path.join(__dirname,"admin_fish_names.gd")} : engine);
     const reply = JSON.stringify({nonce,result});
     res.setHeader("x-care-signature",await sign(secret,"result",reply));
     return res.status(200).send(reply);

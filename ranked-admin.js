@@ -294,6 +294,17 @@ async function start() {
         }
       });
       call = async (name,args) => {
+        if (name === "fishduel_admin_fish_names") {
+          const {data:current} = await client.auth.getSession();
+          if (!current.session?.access_token || current.session.user.id !== accountId) throw {code:"42501"};
+          const response = await fetch(config.url.replace(/\/$/,"")+"/functions/v1/admin-fish-names",{
+            method:"POST",headers:{"content-type":"application/json",apikey:config.key,authorization:"Bearer "+current.session.access_token},
+            body:JSON.stringify(args),cache:"no-store",signal:AbortSignal.timeout(50000),
+          });
+          const data = await response.json();
+          if (!response.ok) throw {...data,status:response.status};
+          return data;
+        }
         const {data,error} = await client.rpc(name,args).abortSignal(AbortSignal.timeout(15000));
         if (error) throw error;
         return data;
@@ -302,28 +313,6 @@ async function start() {
         closeAccess("此帳號沒有後臺權限。請用有管理員資格的 Google 帳號登入。");
         return;
       }
-      async function refreshActivity() {
-        const button = $("refresh-overview");
-        button.disabled = true;
-        try {
-          const data = await call("fishduel_activity_overview");
-          if (accessClosed) return;
-          const date = value => new Date(value).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
-          $("active-day").textContent = data.active_day;
-          $("active-week").textContent = data.active_week;
-          $("signed-day").textContent = data.signed_day;
-          $("saved-players").textContent = data.saved;
-          for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = data[id] ?? "—";
-          $("activity-time").textContent = (data.latest ? "最近對戰活動 " + date(data.latest) : "近 7 天沒有對戰活動") + "　·　更新於 " + date(data.as_of) + "（台灣時間）";
-        } catch (error) {
-          if (error.code === "42501") { closeAccess("管理員權限已失效，請回遊戲重新登入。"); return; }
-          for (const id of ["active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = "—";
-          $("activity-time").textContent = "無法讀取玩家概況，請重新整理。";
-        } finally { button.disabled = false; }
-        $("overview").hidden = false;
-      }
-      $("refresh-overview").addEventListener("click",refreshActivity);
-      void refreshActivity();
       rpc = options => call("fishduel_ranked_analytics",options);
     } catch {
       notice("目前無法連線到遊戲的登入服務。");
@@ -331,24 +320,57 @@ async function start() {
     }
   }
   if (accessClosed) return;
-  playersAdmin = createPlayerAdmin(call,closeAccess);
+  playersAdmin = createPlayerAdmin(call,closeAccess,(id,view="account")=>{
+    location.hash = id ? "players?"+new URLSearchParams({player:id,view}) : "players";
+  });
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
   for (const id of ["row-page","col-page"]) $(id).addEventListener("change",renderMatrix);
-  let analyticsLoaded = false;
-  function selectSection(section) {
-    if (accessClosed) return;
-    const players = section !== "analytics";
-    $("player-workspace").hidden = !players;
-    $("analytics-workspace").hidden = players;
-    $("show-players").setAttribute("aria-pressed",String(players));
-    $("show-analytics").setAttribute("aria-pressed",String(!players));
-    if (players) playersAdmin.show();
-    else if (!analyticsLoaded) { analyticsLoaded = true; void load(); }
+  let analyticsLoaded = false, overviewLoaded = false, overviewRequest = 0;
+  async function loadOverview() {
+    const current = ++overviewRequest;
+    const fields = ["overview-saved","overview-players","overview-solo-day","overview-solo-players","active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"];
+    fields.forEach(id=>$(id).textContent="—");
+    for (const id of ["overview-unsaved","overview-solo-week","overview-accounts","activity-time"]) $(id).textContent="";
+    $("overview-status").textContent="正在讀取總覽…";
+    $("refresh-overview").disabled=true;
+    try {
+      const report=await call("fishduel_admin_overview",{});
+      if (accessClosed || current!==overviewRequest) return;
+      const {accounts:a,activity:d,solo:s}=report;
+      const time=value=>new Date(value).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+      for (const [id,value] of Object.entries({"overview-saved":a.saved,"overview-players":a.players,"overview-solo-day":s.day,"overview-solo-players":s.players_week,
+        "active-day":d.active_day,"active-week":d.active_week,"signed-day":d.signed_day,"saved-players":d.saved})) $(id).textContent=number.format(value);
+      for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent=number.format(d[id] || 0);
+      $("overview-unsaved").textContent=number.format(a.unsaved)+" 個尚無存檔";
+      $("overview-solo-week").textContent="共 "+number.format(s.week)+" 次參賽，排除管理員";
+      $("overview-accounts").textContent=`全部註冊帳號 ${number.format(a.registered)} · 其中管理員 ${number.format(a.admins)}。帳號數不等同實際人數。`;
+      $("activity-time").textContent=d.latest ? "最近對戰活動 "+time(d.latest) : "近 7 天沒有對戰活動";
+      $("overview-status").textContent="更新於 "+time(report.as_of)+"（台灣時間）";
+      overviewLoaded=true;
+    } catch (error) {
+      if (accessClosed || current!==overviewRequest) return;
+      if (["42501","PGRST301","PGRST303"].includes(error.code)) closeAccess("管理員權限已失效，請回遊戲重新登入。");
+      else $("overview-status").textContent="總覽讀取失敗，請按重新整理總覽重試。";
+    } finally { if (current===overviewRequest) $("refresh-overview").disabled=false; }
   }
-  $("show-players").addEventListener("click",() => selectSection("players"));
-  $("show-analytics").addEventListener("click",() => selectSection("analytics"));
-  selectSection(location.hash === "#analytics" ? "analytics" : "players");
+  $("refresh-overview").addEventListener("click",loadOverview);
+  function route() {
+    if (accessClosed) return;
+    const [path,search] = location.hash.slice(1).split("?");
+    const section = ["players","analytics"].includes(path) ? path : "overview";
+    for (const key of ["overview","players","analytics"]) {
+      $(key==="players" ? "player-workspace" : key+"-workspace").hidden=key!==section;
+      if (key===section) $("show-"+key).setAttribute("aria-current","page"); else $("show-"+key).removeAttribute("aria-current");
+    }
+    if (section==="players") {
+      const params=new URLSearchParams(search),id=params.get("player");
+      playersAdmin.show(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null,params.get("view"));
+    } else if(section==="analytics" && !analyticsLoaded) {analyticsLoaded=true;void load();}
+    else if(section==="overview" && !overviewLoaded) void loadOverview();
+  }
+  window.addEventListener("hashchange",route);
+  route();
 }
 
 start();

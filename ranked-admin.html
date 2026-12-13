@@ -15,65 +15,32 @@
       <div class="header-actions"><span id="source" class="caption">管理員報表</span><a href="./">回遊戲</a></div>
     </header>
     <section id="access" class="notice" aria-live="polite" hidden></section>
-    <div id="workspace" hidden>
+    <div id="workspace" class="admin-shell" hidden>
       <nav class="admin-nav" aria-label="後臺功能">
-        <button id="show-players" type="button" aria-pressed="true" aria-controls="player-workspace">玩家清單</button>
-        <button id="show-analytics" type="button" aria-pressed="false" aria-controls="analytics-workspace">積分賽分析</button>
+        <a id="show-overview" href="#overview">總覽</a>
+        <a id="show-players" href="#players">玩家管理</a>
+        <a id="show-analytics" href="#analytics">賽事分析</a>
+        <p class="nav-note">管理員唯讀查詢<br>時間均為台灣時間</p>
       </nav>
-      <section id="player-workspace" aria-labelledby="player-title">
-        <div id="player-directory">
-          <div class="panel-heading"><div><h2 id="player-title">玩家清單</h2><p class="caption">查找帳號，查看玩家的遊戲資料。</p></div><button id="refresh-players" class="secondary" type="button">重新整理</button></div>
-          <form id="player-filters" class="filters" role="search">
-            <label class="player-search">搜尋玩家<input id="player-search" type="search" maxlength="120" placeholder="暱稱、Email、好友編號或 UUID" autocomplete="off"></label>
-            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="admins">管理員</option><option value="all">全部帳號</option></select></label>
-            <label>雲端存檔<select id="player-save"><option value="all">全部</option><option value="saved">已有存檔</option><option value="unsaved">尚無存檔</option></select></label>
-            <label>排序<select id="player-sort"><option value="recent">最近活動優先</option><option value="newest">最新註冊優先</option><option value="name">暱稱</option></select></label>
-            <button class="primary" type="submit">搜尋</button><button id="clear-players" class="secondary" type="button">清除篩選</button>
-          </form>
-          <p id="player-status" class="status" role="status"></p>
-          <section id="player-list" class="panel" hidden>
-            <div class="scroll"><table class="player-table"><caption class="sr-only">玩家帳號與遊戲資料，點選暱稱查看詳情</caption><thead><tr><th scope="col">玩家</th><th scope="col">Email</th><th scope="col">最近活動</th><th scope="col">照護魚隻</th><th scope="col">積分賽評分</th><th scope="col">雲端存檔</th></tr></thead><tbody id="player-rows"></tbody></table></div>
-            <div class="pages"><span id="player-range" class="caption"></span><div class="pager"><button id="players-prev" class="secondary" type="button">上一頁</button><button id="players-next" class="secondary" type="button">下一頁</button></div></div>
-          </section>
-          <p class="caption">不含訪客。最近活動取登入與前景回報的較新時間，不代表持續在線；時間均為台灣時間。</p>
-        </div>
-        <section id="player-detail" hidden aria-labelledby="detail-title">
-          <div class="panel-heading"><button id="back-players" type="button" class="secondary">← 返回玩家清單</button><button id="refresh-player-detail" type="button" class="secondary">重新整理詳情</button></div>
-          <h2 id="detail-title" tabindex="-1">玩家資訊</h2>
-          <p id="detail-status" class="status" role="status"></p>
-          <div id="detail-content" hidden>
-            <section class="panel detail-panel"><h3>帳號資訊</h3><dl id="player-account" class="account-grid"></dl></section>
-            <dl id="player-metrics" class="metrics"></dl>
-            <section class="panel detail-panel" aria-labelledby="solo-title">
-              <div class="panel-heading"><h3 id="solo-title">單機比賽紀錄</h3><button id="refresh-solo" type="button" class="secondary">重新整理單機紀錄</button></div>
-              <p id="solo-status" class="status" role="status"></p>
-              <div id="solo-content" hidden>
-                <dl id="solo-metrics" class="metrics"></dl>
-                <p id="solo-pending" class="caption"></p>
-                <p class="caption">參賽次數按伺服器登錄的單機盃賽計算，包含尚未結算的參賽。中斷、待結算與驗證失敗不計勝敗；和局依遊戲進度規則計為敗。純離線及舊版未留紀錄的場次不列入。</p>
-                <div class="scroll"><table class="player-table"><caption class="sr-only">單機參賽與結算紀錄，最新參賽優先</caption><thead><tr><th scope="col">參賽時間</th><th scope="col">盃賽</th><th scope="col">出賽魚隻（目前名稱）</th><th scope="col">結果／狀態</th></tr></thead><tbody id="solo-rows"></tbody></table></div>
-                <div class="pages"><span id="solo-range" class="caption"></span><div class="pager"><button id="solo-prev" class="secondary" type="button">上一頁單機紀錄</button><button id="solo-next" class="secondary" type="button">下一頁單機紀錄</button></div></div>
-              </div>
-            </section>
-            <section class="panel detail-panel"><div class="panel-heading"><h3>照護魚隻</h3><span id="fish-range" class="caption"></span></div>
-              <p class="caption">列出伺服器登錄且仍持有的照護魚隻。名稱與能力取最近驗證的出賽資料；尚未驗證者顯示魚隻編號。飽食度是記錄值，未扣除之後的自然消耗。</p>
-              <div id="player-fish" class="fish-grid"></div>
-              <div class="pager"><button id="fish-prev" class="secondary" type="button">上一批魚隻</button><button id="fish-next" class="secondary" type="button">下一批魚隻</button></div>
-            </section>
-            <section class="panel"><div class="panel-heading"><h3>最近 10 場積分賽</h3><span class="caption">已結算，排除作廢場次</span></div>
-              <div class="scroll"><table class="player-table"><caption class="sr-only">玩家最近已結算積分賽</caption><thead><tr><th scope="col">時間</th><th scope="col">對手</th><th scope="col">出賽魚隻</th><th scope="col">類型</th><th scope="col">結果</th></tr></thead><tbody id="player-matches"></tbody></table></div>
-            </section>
-          </div>
-        </section>
-      </section>
-      <div id="analytics-workspace" hidden>
-      <section id="overview" class="panel" hidden>
-        <div class="panel-heading"><h2>玩家概況</h2><button type="button" id="refresh-overview">重新整理</button></div>
+      <div class="admin-content">
+      <section id="overview-workspace" aria-labelledby="overview-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">營運概況</p><h2 id="overview-title">先了解玩家，再深入查看</h2><p class="caption">帳號、活動與參賽分開統計，點選入口查看個別玩家。</p></div><button id="refresh-overview" class="secondary" type="button">重新整理總覽</button></div>
+        <p id="overview-status" class="status" role="status"></p>
+        <dl class="metrics overview-metrics">
+          <div><dt>有存檔的一般玩家</dt><dd id="overview-saved">—</dd><a href="#players">查看玩家 →</a></div>
+          <div><dt>一般註冊帳號</dt><dd id="overview-players">—</dd><small id="overview-unsaved"></small></div>
+          <div><dt>近 24 小時單機參賽</dt><dd id="overview-solo-day">—</dd><small>含已報名，未必已結算</small></div>
+          <div><dt>近 7 天單機參賽玩家</dt><dd id="overview-solo-players">—</dd><small id="overview-solo-week"></small></div>
+        </dl>
+        <p id="overview-accounts" class="caption"></p>
+        <div class="quick-links"><a class="panel" href="#players"><strong>查看玩家與魚隻</strong><span>搜尋帳號、確認存檔、追蹤單機及積分賽紀錄 →</span></a><a class="panel" href="#analytics"><strong>分析積分賽表現</strong><span>比較魚種、屬性練法與對陣勝率 →</span></a></div>
+      <section id="overview" class="panel">
+        <div class="panel-heading"><h2>近期活動</h2></div>
         <dl class="metrics">
           <div><dt>近 24 小時有對戰活動</dt><dd id="active-day">—</dd></div>
           <div><dt>近 7 天有對戰活動</dt><dd id="active-week">—</dd></div>
           <div><dt>近 24 小時登入</dt><dd id="signed-day">—</dd></div>
-          <div><dt>累計有雲端存檔</dt><dd id="saved-players">—</dd></div>
+          <div><dt>有存檔的一般玩家</dt><dd id="saved-players">—</dd></div>
         </dl>
         <p class="caption">按帳號去重，排除管理員與訪客。對戰活動計入參加單人盃賽、進入積分賽、發起自由挑戰或好友約戰。</p>
         <p class="caption" id="activity-time" role="status"></p>
@@ -87,6 +54,70 @@
         </dl>
         <p class="caption">訪客依瀏覽器估算。操作包含投餵、訓練或釣魚。近 5 分鐘只計遊戲分頁在前景且已進入魚缸的工作階段；自由挑戰只計主動挑戰方。</p>
       </section>
+      </section>
+      <section id="player-workspace" aria-labelledby="player-title" hidden>
+        <div id="player-directory">
+          <div class="page-heading"><div><p class="eyebrow">玩家管理</p><h2 id="player-title">玩家清單</h2><p class="caption">預設顯示有存檔的一般玩家。點選暱稱查看帳號、魚隻與比賽紀錄。</p></div><button id="refresh-players" class="secondary" type="button">重新整理清單</button></div>
+          <form id="player-filters" class="filters" role="search">
+            <label class="player-search">搜尋玩家<input id="player-search" type="search" maxlength="120" placeholder="暱稱、Email、好友編號或 UUID" autocomplete="off"></label>
+            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="admins">管理員</option><option value="all">全部帳號</option></select></label>
+            <label>雲端存檔<select id="player-save"><option value="saved">已有存檔</option><option value="all">全部</option><option value="unsaved">尚無存檔</option></select></label>
+            <label>排序<select id="player-sort"><option value="recent">最近活動優先</option><option value="newest">最新註冊優先</option><option value="name">暱稱</option></select></label>
+            <button class="primary" type="submit">搜尋</button><button id="clear-players" class="secondary" type="button">重設篩選</button>
+          </form>
+          <p id="player-status" class="status" role="status"></p><p id="player-applied" class="caption"></p>
+          <section id="player-list" class="panel" hidden>
+            <div class="scroll"><table class="player-table directory-table"><caption class="sr-only">玩家與單機參賽概況，點選暱稱查看詳情</caption><thead><tr><th scope="col">玩家／帳號</th><th scope="col">最近活動</th><th scope="col">魚隻</th><th scope="col">單機參賽</th><th scope="col">最後單機參賽</th><th scope="col">存檔</th></tr></thead><tbody id="player-rows"></tbody></table></div>
+            <div class="pages"><span id="player-range" class="caption"></span><div class="pager"><button id="players-prev" class="secondary" type="button">上一頁</button><button id="players-next" class="secondary" type="button">下一頁</button></div></div>
+          </section>
+          <details class="data-notes"><summary>如何理解這份清單</summary><p>不含訪客。最近活動取登入與前景回報的較新時間，不代表持續在線。沒有存檔的註冊帳號可切換篩選查看；單機次數只包含伺服器登錄的參賽。</p></details>
+        </div>
+        <section id="player-detail" hidden aria-labelledby="detail-title">
+          <div class="page-heading"><div><button id="back-players" type="button" class="text-button">← 返回玩家清單</button><h2 id="detail-title" tabindex="-1">玩家資訊</h2><p id="detail-status" class="status" role="status"></p></div><button id="refresh-player-detail" type="button" class="secondary">重新整理玩家</button></div>
+          <nav class="detail-tabs" aria-label="玩家資訊分頁">
+            <button id="detail-tab-account" type="button" aria-pressed="true">帳號概況</button>
+            <button id="detail-tab-fish" type="button" aria-pressed="false">魚隻</button>
+            <button id="detail-tab-solo" type="button" aria-pressed="false">單機紀錄</button>
+            <button id="detail-tab-ranked" type="button" aria-pressed="false">積分賽紀錄</button>
+          </nav>
+          <div id="detail-content" hidden>
+            <section id="detail-panel-account" aria-label="帳號概況">
+              <dl id="player-metrics" class="metrics"></dl>
+              <div class="quick-links"><button id="open-solo-detail" class="panel" type="button"><strong>單機參賽</strong><span id="solo-account-summary">正在讀取…</span><span>查看單機紀錄 →</span></button><button id="open-ranked-detail" class="panel" type="button"><strong>積分賽</strong><span id="ranked-account-summary">正在讀取…</span><span>查看積分賽紀錄 →</span></button></div>
+              <section class="panel detail-panel"><h3>帳號資訊</h3><dl id="player-account" class="account-grid"></dl></section>
+            </section>
+            <section id="detail-panel-fish" aria-label="魚隻" hidden>
+              <div class="panel-heading"><h3>已登錄的照護魚隻</h3><span id="fish-range" class="caption"></span></div>
+              <div id="player-fish" class="fish-grid"></div>
+              <div class="pages"><button id="fish-prev" class="secondary" type="button">上一批魚隻</button><button id="fish-next" class="secondary" type="button">下一批魚隻</button></div>
+              <details class="data-notes"><summary>魚隻資料來源</summary><p>魚名與育成資訊取最新雲端存檔；飽食度、好感度取伺服器照護紀錄。飽食度是記錄值，未扣除之後的自然消耗。</p></details>
+            </section>
+            <section id="detail-panel-solo" aria-labelledby="solo-title" hidden>
+              <div class="panel-heading"><div><h3 id="solo-title">單機比賽紀錄</h3><p class="caption">單機盃賽的全部參賽與結算狀態。</p></div><button id="refresh-solo" type="button" class="secondary">重新整理單機紀錄</button></div>
+              <form id="solo-filters" class="filters"><label>結果<select id="solo-result"><option value="all">全部狀態</option><option value="win">勝</option><option value="loss">敗（含和局）</option><option value="pending">尚未結算</option><option value="abandoned">已中斷</option><option value="invalid">驗證失敗</option><option value="unknown">狀態待確認</option></select></label><label>盃賽<select id="solo-event"><option value="">全部盃賽</option></select></label><button class="primary" type="submit">套用篩選</button><button id="solo-clear" class="secondary" type="button">重設</button></form>
+              <p id="solo-status" class="status" role="status"></p>
+              <div id="solo-content" hidden>
+                <p class="caption">全部單機參賽統計</p><dl id="solo-metrics" class="metrics"></dl><p id="solo-pending" class="caption"></p>
+                <div class="panel scroll"><table class="player-table"><caption class="sr-only">單機參賽與結算紀錄，最新參賽優先</caption><thead><tr><th scope="col">參賽時間</th><th scope="col">盃賽</th><th scope="col">出賽魚隻（目前名稱）</th><th scope="col">結果／狀態</th></tr></thead><tbody id="solo-rows"></tbody></table></div>
+                <div class="pages"><span id="solo-range" class="caption"></span><div class="pager"><button id="solo-prev" class="secondary" type="button">上一頁單機紀錄</button><button id="solo-next" class="secondary" type="button">下一頁單機紀錄</button></div></div>
+              </div>
+              <details class="data-notes"><summary>單機次數與勝敗怎麼計算</summary><p>次數按伺服器登錄的參賽計算，包含尚未結算的參賽。中斷、待結算與驗證失敗不計勝敗；和局依遊戲進度規則計為敗。純離線及舊版未留紀錄的場次不列入。</p></details>
+            </section>
+            <section id="detail-panel-ranked" aria-labelledby="ranked-title" hidden>
+              <div class="panel-heading"><div><h3 id="ranked-title">積分賽紀錄</h3><p class="caption">只列已結算且未作廢的比賽，魚名為出賽當時名稱。</p></div><button id="refresh-ranked-history" class="secondary" type="button">重新整理積分賽</button></div>
+              <form id="ranked-history-filters" class="filters"><label>對戰類型<select id="ranked-history-mode"><option value="all">全部類型</option><option value="human">真人積分</option><option value="bot">電腦新秀賽</option></select></label><label>結果<select id="ranked-history-result"><option value="all">全部結果</option><option value="win">勝</option><option value="loss">敗</option><option value="draw">和</option><option value="unknown">歷史勝方待回填</option></select></label><button class="primary" type="submit">套用篩選</button><button id="ranked-history-clear" class="secondary" type="button">重設</button></form>
+              <p id="ranked-history-status" class="status" role="status"></p>
+              <div id="ranked-history-content" hidden><p class="caption">全部積分賽統計</p><dl id="ranked-history-metrics" class="metrics"></dl>
+                <div class="panel scroll"><table class="player-table"><caption class="sr-only">玩家已結算積分賽</caption><thead><tr><th scope="col">時間</th><th scope="col">對手</th><th scope="col">出賽魚隻（當時名稱）</th><th scope="col">類型</th><th scope="col">結果</th></tr></thead><tbody id="player-matches"></tbody></table></div>
+                <div class="pages"><span id="ranked-history-range" class="caption"></span><div class="pager"><button id="ranked-history-prev" class="secondary" type="button">上一頁積分賽</button><button id="ranked-history-next" class="secondary" type="button">下一頁積分賽</button></div></div>
+              </div>
+            </section>
+            <details id="player-data-notes" class="data-notes"><summary>資料更新與魚名來源</summary><div class="panel-heading"><p id="fish-name-status" class="caption" role="status"></p><button id="refresh-fish-names" type="button" class="secondary">重新整理魚名</button></div><p>改名會隨最新雲端存檔顯示。單機紀錄使用目前名稱；積分賽保留出賽當時名稱。已不在存檔中的魚隻會標示狀態，編號只用來辨識。</p></details>
+          </div>
+        </section>
+      </section>
+      <section id="analytics-workspace" aria-labelledby="analytics-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">賽事分析</p><h2 id="analytics-title">積分賽配置與勝率</h2><p class="caption">比較配置與對陣表現；個別玩家的比賽請從玩家管理查看。</p></div></div>
       <form id="filters" class="filters">
         <label>開始日期<input id="from" type="date" required></label>
         <label>結束日期<input id="through" type="date" required></label>
@@ -128,6 +159,8 @@
           <div class="scroll matrix-scroll"><table id="matrix"><caption class="sr-only">每格顯示列方勝率與出場數</caption><thead></thead><tbody></tbody></table></div>
           <p id="match-detail" class="match-detail caption" aria-live="polite">全表平均以所有符合篩選的對手計算，和局計入總場數。</p>
         </section>
+      </section>
+
       </section>
       </div>
     </div>

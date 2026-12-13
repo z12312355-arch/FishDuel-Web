@@ -21,9 +21,12 @@ function metric(label, value) {
   return item;
 }
 
-export function createPlayerAdmin(rpc, accessLost) {
+export function createPlayerAdmin(rpc, accessLost, navigate) {
   let listRequest = 0, detailRequest = 0, offset = 0, total = 0, selected = null, fishOffset = 0;
-  let soloRequest = 0, soloOffset = 0;
+  let soloRequest = 0, soloOffset = 0, soloQuery = {result_filter:"all",event_filter:""};
+  let rankedRequest = 0, rankedOffset = 0, rankedQuery = {mode_filter:"all",result_filter:"all"};
+  let view = "account", detailReport = null;
+  let nameRequest = 0, nameState = "loading", fishNames = new Map();
   let alive = true, loaded = false, returnTo = null;
   let query = {};
   const pageSize = 25;
@@ -36,7 +39,7 @@ export function createPlayerAdmin(rpc, accessLost) {
       accessLost("登入已失效或此帳號沒有管理員權限，請回遊戲重新登入。");
     } else {
       $(target).textContent = error.code === "PGRST202"
-        ? (target === "solo-status" ? "單機紀錄功能尚未安裝，請先套用 player_admin_solo.sql。" : "玩家管理功能尚未安裝，請先套用 player_admin.sql。")
+        ? "此功能暫時無法使用，請稍後重新整理。"
         : "讀取失敗，請按重新整理重試。";
     }
   }
@@ -47,12 +50,13 @@ export function createPlayerAdmin(rpc, accessLost) {
       const row = el("tr"), name = el("td"), button = el("button",player.display_name);
       button.type = "button";
       button.dataset.playerId = player.id;
-      button.addEventListener("click",() => { returnTo = player.id; void detail(player.id,0,true); });
+      button.addEventListener("click",() => { returnTo = player.id; navigate(player.id,"account"); });
       name.append(button);
       if (player.is_admin) name.append(el("span","管理員","badge"));
+      name.append(el("small",player.email || "尚無 Email"));
       name.append(el("small",player.friend_id ? "好友編號 " + player.friend_id : player.id));
-      row.append(name,el("td",player.email || "—"),el("td",date(player.last_active_at)),
-        el("td",num(player.fish_count)),el("td",num(player.rating)),
+      row.append(name,el("td",date(player.last_active_at)),
+        el("td",num(player.fish_count)),el("td",num(player.solo_total)),el("td",date(player.solo_last_entered_at)),
         el("td",player.save_revision === null ? "尚無存檔" : "版本 " + num(player.save_revision)));
       $("player-rows").append(row);
     }
@@ -81,12 +85,14 @@ export function createPlayerAdmin(rpc, accessLost) {
         return load();
       }
       loaded = true;
+      $("player-applied").textContent = [{players:"一般玩家",admins:"管理員",all:"全部帳號"}[query.role_filter],{saved:"已有存檔",unsaved:"尚無存檔",all:"全部存檔狀態"}[query.save_filter],query.search_text ? "搜尋："+query.search_text : ""].filter(Boolean).join(" · ");
       renderList(report);
     } catch (error) {
       if (alive && current === listRequest) failure(error,"player-status");
     }
   }
   function renderDetail(report) {
+    detailReport = report;
     const p = report.player;
     $("detail-title").textContent = p.display_name;
     $("detail-status").textContent = "唯讀資料 · 更新於 " + date(report.as_of) + "（台灣時間）";
@@ -111,36 +117,60 @@ export function createPlayerAdmin(rpc, accessLost) {
     $("player-fish").replaceChildren();
     for (const fish of report.fish) {
       const card = el("article",undefined,"fish-card");
-      card.append(el("h4",fish.name || fish.fish_id),el("p",fish.fish_id,"caption"),
+      const title = el("h4"); title.append(fishName(fish.fish_id));
+      card.append(title,el("p","魚隻編號 " + fish.fish_id,"caption"),
         el("p",`飽食度（記錄值）${num(fish.recorded_satiety)} / 100 · 好感度 ${num(fish.affection)} / 100`),
         el("p","照護記錄時間 " + date(fish.measured_at),"caption"));
-      if (fish.verified_revision !== null) {
-        const species = {common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚"}[fish.species] || fish.species;
-        card.append(el("p",[species,fish.body,fish.passive].filter(Boolean).join(" · ")));
-        if (Array.isArray(fish.attributes)) card.append(el("p",["力量","耐久","機動","必殺"]
-          .map((label,i) => label + " " + (typeof fish.attributes[i] === "number" ? num(Math.round(fish.attributes[i]*100)) : "—")).join(" · ")));
-        card.append(el("p","出場招式：" + (Array.isArray(fish.skills) ? fish.skills.join("、") : "—")),
-          el("p","必殺技：" + (fish.ultimate || "—")),el("p","出賽資料驗證於存檔版本 " + num(fish.verified_revision),"caption"));
-      } else card.append(el("p","尚無已驗證的出賽資料","caption"));
+      const current = fishNames.get(fish.fish_id);
+      if (current) {
+        card.append(el("p",({common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚"}[current.species] || current.species || "魚種未提供") + " · " +
+          (current.complete ? "育成完成" : "育成中") + (Number.isInteger(current.turns) ? `（${current.turns} / ${current.max_turns} 回合）` : "")));
+        if (Array.isArray(current.attributes)) card.append(el("p",["力量","耐久","機動","必殺"].map((label,i)=>label+" "+num(Math.round(current.attributes[i]*100))).join(" · ")));
+        if (current.skills) card.append(el("p","出場招式："+(current.skills.join("、") || "尚未選定")));
+        if (current.passive) card.append(el("p","天賦："+current.passive));
+        if (current.ultimate) card.append(el("p","必殺技："+current.ultimate));
+        card.append(el("p","育成資訊取自雲端存檔，非出賽驗證紀錄。","caption"));
+      }
       $("player-fish").append(card);
     }
     if (!report.fish.length) $("player-fish").append(el("p","尚無登錄的照護魚隻。","caption"));
     $("fish-range").textContent = p.fish_count ? `${num(fishOffset+1)}–${num(fishOffset+report.fish.length)} / ${num(p.fish_count)} 隻` : "0 隻";
     $("fish-prev").disabled = fishOffset === 0;
     $("fish-next").disabled = fishOffset + report.fish_limit >= p.fish_count;
-    $("player-matches").replaceChildren();
-    for (const match of report.recent_matches) {
-      const row = el("tr");
-      for (const value of [date(match.started),match.opponent || "—",match.fish_name || "—",
-        match.vs_bot ? "電腦新秀賽" : "真人積分",{win:"勝",loss:"敗",draw:"和",unknown:"歷史勝方待回填"}[match.result] || "—"]) row.append(el("td",value));
-      $("player-matches").append(row);
-    }
-    if (!report.recent_matches.length) {
-      const cell = el("td","尚無已結算的積分賽紀錄。","caption");
-      cell.colSpan = 5;
-      const row = el("tr"); row.append(cell); $("player-matches").append(row);
-    }
     $("detail-content").hidden = false;
+  }
+  function nameLabel(id) {
+    return fishNames.get(id)?.name || (nameState === "loading" ? "魚名讀取中…"
+      : nameState === "ready" ? "目前存檔無此魚隻" : "魚名暫時無法讀取");
+  }
+  function fishName(id) {
+    const node = el("span",nameLabel(id)); node.dataset.fishName = id; return node;
+  }
+  function updateNames() {
+    for (const node of $("player-detail").querySelectorAll("[data-fish-name]")) node.textContent = nameLabel(node.dataset.fishName);
+    if (detailReport) renderDetail(detailReport);
+  }
+  async function loadNames() {
+    if (!alive || !selected) return;
+    const id = selected, current = ++nameRequest;
+    fishNames.clear(); nameState = "loading"; updateNames();
+    $("fish-name-status").textContent = "正在讀取最新雲端魚名…";
+    $("refresh-fish-names").disabled = true;
+    try {
+      const report = await rpc("fishduel_admin_fish_names",{player_id:id});
+      if (!alive || current !== nameRequest || selected !== id) return;
+      fishNames = new Map(report.fish.map(fish=>[fish.id,fish])); nameState = "ready";
+      $("fish-name-status").textContent = report.revision === null ? "尚無雲端存檔魚名。"
+        : "魚名取自最新雲端存檔（版本 " + num(report.revision) + "）· 更新於 " + date(report.as_of);
+      updateNames();
+    } catch (error) {
+      if (!alive || current !== nameRequest || selected !== id) return;
+      nameState = "error"; updateNames();
+      if (error.code === "42501" || [401,403].includes(error.status)) failure({code:"42501"},"fish-name-status");
+      else $("fish-name-status").textContent = "魚名暫時無法讀取，請按「重新整理魚名」重試。編號不是魚名。";
+    } finally {
+      if (alive && current === nameRequest && selected === id) $("refresh-fish-names").disabled = false;
+    }
   }
   async function loadSolo(start = 0) {
     if (!alive || !selected) return;
@@ -151,11 +181,14 @@ export function createPlayerAdmin(rpc, accessLost) {
     $("solo-prev").disabled = $("solo-next").disabled = true;
     $("solo-status").textContent = "正在讀取單機比賽紀錄…";
     try {
-      const report = await rpc("fishduel_admin_player_solo",{player_id:id,page_offset:start});
+      const report = await rpc("fishduel_admin_player_solo_history",{player_id:id,...soloQuery,page_offset:start});
       if (!alive || current !== soloRequest || selected !== id) return;
       if (!report) { $("solo-status").textContent = "找不到這位玩家，請返回清單重新整理。"; return; }
       const s = report.summary;
-      if (start && start >= s.total) return loadSolo(Math.max(0,Math.ceil(s.total/report.limit)-1)*report.limit);
+      if (start && start >= report.total) return loadSolo(Math.max(0,Math.ceil(report.total/report.limit)-1)*report.limit);
+      $("solo-account-summary").textContent = `${num(s.total)} 次 · ${num(s.wins)} 勝 / ${num(s.losses)} 敗`;
+      $("solo-event").replaceChildren(new Option("全部盃賽",""),...report.events.map(event=>new Option(cupNames[event] || event,event)));
+      $("solo-event").value = soloQuery.event_filter;
       $("solo-metrics").replaceChildren(...[
         ["單機參賽次數",num(s.total)],["最後參賽時間",s.last_entered_at ? date(s.last_entered_at) : "尚無參賽紀錄"],
         ["勝場",num(s.wins)],["敗場（含和局）",num(s.losses)],
@@ -163,30 +196,73 @@ export function createPlayerAdmin(rpc, accessLost) {
       $("solo-pending").textContent = ["entered","ready","abandoned","invalid","unknown"]
         .map(key => soloResults[key] + " " + num(s[key])).join(" · ");
       for (const attempt of report.items) {
-        const row = el("tr"), fish = el("td",attempt.fish_name || attempt.fish_id);
-        if (attempt.fish_name) fish.append(el("small",attempt.fish_id));
+        const row = el("tr"), fish = el("td");
+        fish.append(fishName(attempt.fish_id),el("small","魚隻編號 " + attempt.fish_id));
         row.append(el("td",date(attempt.entered_at)),el("td",cupNames[attempt.event] || attempt.event),fish,
           el("td",soloResults[attempt.result] || soloResults.unknown));
         $("solo-rows").append(row);
       }
       if (!report.items.length) {
-        const row = el("tr"), cell = el("td","尚無伺服器登錄的單機參賽紀錄。","caption");
+        const row = el("tr"), cell = el("td",s.total ? "沒有符合篩選的參賽紀錄。" : "尚無伺服器登錄的單機參賽紀錄。","caption");
         cell.colSpan = 4; row.append(cell); $("solo-rows").append(row);
       }
-      $("solo-range").textContent = s.total ? `${num(start+1)}–${num(start+report.items.length)} / ${num(s.total)} 場` : "0 場";
+      $("solo-range").textContent = report.total ? `${num(start+1)}–${num(start+report.items.length)} / ${num(report.total)} 場` : "0 場";
       $("solo-prev").disabled = start === 0;
-      $("solo-next").disabled = start + report.limit >= s.total;
+      $("solo-next").disabled = start + report.limit >= report.total;
       $("solo-status").textContent = "更新於 " + date(report.as_of) + "（台灣時間）";
       $("solo-content").hidden = false;
     } catch (error) {
-      if (alive && current === soloRequest && selected === id) failure(error,"solo-status");
+      if (alive && current === soloRequest && selected === id) { failure(error,"solo-status"); $("solo-account-summary").textContent = "讀取失敗，請進入紀錄重試"; }
+    }
+  }
+  async function loadRanked(start = 0) {
+    if (!alive || !selected) return;
+    const id = selected, current = ++rankedRequest;
+    rankedOffset = start;
+    $("ranked-history-content").hidden = true;
+    $("player-matches").replaceChildren();
+    $("ranked-history-metrics").replaceChildren();
+    $("ranked-history-prev").disabled = $("ranked-history-next").disabled = true;
+    $("ranked-history-status").textContent = "正在讀取積分賽紀錄…";
+    try {
+      const report = await rpc("fishduel_admin_player_ranked_history",{player_id:id,...rankedQuery,page_offset:start});
+      if (!alive || current !== rankedRequest || selected !== id) return;
+      if (!report) { $("ranked-history-status").textContent = "找不到這位玩家，請返回清單重新整理。"; return; }
+      if (start && start>=report.total) return loadRanked(Math.max(0,Math.ceil(report.total/report.limit)-1)*report.limit);
+      const s = report.summary;
+      $("ranked-account-summary").textContent = `${num(s.total)} 場 · ${num(s.wins)} 勝 / ${num(s.losses)} 敗 / ${num(s.draws)} 和`;
+      $("ranked-history-metrics").replaceChildren(...[["已結算場次",s.total],["勝",s.wins],["敗",s.losses],["和",s.draws],["歷史勝方待回填",s.unknown]].map(([k,v])=>metric(k,num(v))));
+      for (const match of report.items) {
+        const row = el("tr");
+        for (const value of [date(match.started),match.opponent || "—",match.fish_name || "—",match.vs_bot ? "電腦新秀賽" : "真人積分",
+          {win:"勝",loss:"敗",draw:"和",unknown:"歷史勝方待回填"}[match.result] || "—"]) row.append(el("td",value));
+        $("player-matches").append(row);
+      }
+      if (!report.items.length) {
+        const row=el("tr"),cell=el("td",s.total ? "沒有符合篩選的積分賽。" : "尚無已結算的積分賽紀錄。","caption");
+        cell.colSpan=5;row.append(cell);$("player-matches").append(row);
+      }
+      $("ranked-history-range").textContent = report.total ? `${num(start+1)}–${num(start+report.items.length)} / ${num(report.total)} 場` : "0 場";
+      $("ranked-history-prev").disabled = start===0;
+      $("ranked-history-next").disabled = start+report.limit>=report.total;
+      $("ranked-history-status").textContent = "更新於 "+date(report.as_of);
+      $("ranked-history-content").hidden = false;
+    } catch (error) {
+      if (alive && current===rankedRequest && selected===id) {failure(error,"ranked-history-status");$("ranked-account-summary").textContent="讀取失敗，請進入紀錄重試";}
     }
   }
   async function detail(id, start = 0, focus = false) {
     if (!alive) return;
-    const newSelection = selected !== id || focus;
+    const newSelection = selected !== id;
     selected = id; fishOffset = start;
-    if (newSelection) void loadSolo();
+    if (newSelection) {
+      detailReport = null; fishNames.clear();
+      $("solo-filters").reset(); $("ranked-history-filters").reset();
+      soloQuery = {result_filter:"all",event_filter:""}; rankedQuery = {mode_filter:"all",result_filter:"all"};
+      $("solo-account-summary").textContent = $("ranked-account-summary").textContent = "正在讀取…";
+      void loadSolo(); void loadRanked(); void loadNames();
+    }
+    detailReport = null;
     const current = ++detailRequest;
     $("player-directory").hidden = true;
     $("player-detail").hidden = false;
@@ -209,14 +285,19 @@ export function createPlayerAdmin(rpc, accessLost) {
   $("clear-players").addEventListener("click",() => { $("player-filters").reset(); void load(true); });
   $("players-prev").addEventListener("click",() => { offset = Math.max(0,offset-pageSize); void load(); });
   $("players-next").addEventListener("click",() => { offset += pageSize; void load(); });
-  $("back-players").addEventListener("click",() => {
-    ++detailRequest; ++soloRequest; selected = null;
-    $("player-detail").hidden = true;
-    $("detail-content").hidden = true;
-    $("player-directory").hidden = false;
-    [...$("player-rows").querySelectorAll("button")].find(button => button.dataset.playerId === returnTo)?.focus();
-  });
-  $("refresh-player-detail").addEventListener("click",() => { if (selected) { void detail(selected,fishOffset); void loadSolo(soloOffset); } });
+  $("back-players").addEventListener("click",() => navigate(null));
+  for (const tab of ["account","fish","solo","ranked"]) $("detail-tab-"+tab).addEventListener("click",()=>navigate(selected,tab));
+  $("open-solo-detail").addEventListener("click",()=>navigate(selected,"solo"));
+  $("open-ranked-detail").addEventListener("click",()=>navigate(selected,"ranked"));
+  $("solo-filters").addEventListener("submit",event=>{event.preventDefault();soloQuery={result_filter:$("solo-result").value,event_filter:$("solo-event").value};void loadSolo();});
+  $("solo-clear").addEventListener("click",()=>{$("solo-filters").reset();soloQuery={result_filter:"all",event_filter:""};void loadSolo();});
+  $("ranked-history-filters").addEventListener("submit",event=>{event.preventDefault();rankedQuery={mode_filter:$("ranked-history-mode").value,result_filter:$("ranked-history-result").value};void loadRanked();});
+  $("ranked-history-clear").addEventListener("click",()=>{$("ranked-history-filters").reset();rankedQuery={mode_filter:"all",result_filter:"all"};void loadRanked();});
+  $("refresh-ranked-history").addEventListener("click",()=>void loadRanked(rankedOffset));
+  $("ranked-history-prev").addEventListener("click",()=>void loadRanked(Math.max(0,rankedOffset-20)));
+  $("ranked-history-next").addEventListener("click",()=>void loadRanked(rankedOffset+20));
+  $("refresh-player-detail").addEventListener("click",() => { if (selected) { void detail(selected,fishOffset); void loadSolo(soloOffset); void loadRanked(rankedOffset); void loadNames(); } });
+  $("refresh-fish-names").addEventListener("click",() => void loadNames());
   $("refresh-solo").addEventListener("click",() => void loadSolo(soloOffset));
   $("solo-prev").addEventListener("click",() => void loadSolo(Math.max(0,soloOffset-20)));
   $("solo-next").addEventListener("click",() => void loadSolo(soloOffset+20));
@@ -224,11 +305,27 @@ export function createPlayerAdmin(rpc, accessLost) {
   $("fish-next").addEventListener("click",() => void detail(selected,fishOffset+20));
   query = readFilters();
   return {
-    show() { if (!loaded) void load(); },
+    show(id = null, nextView = "account") {
+      if (!alive) return;
+      if (id) {
+        view = ["account","fish","solo","ranked"].includes(nextView) ? nextView : "account";
+        for (const tab of ["account","fish","solo","ranked"]) {
+          $("detail-panel-"+tab).hidden = tab!==view;
+          $("detail-tab-"+tab).setAttribute("aria-pressed",String(tab===view));
+        }
+        if (selected !== id) void detail(id,0,true);
+      } else {
+        ++detailRequest; ++soloRequest; ++rankedRequest; ++nameRequest; selected = null; detailReport = null; fishNames.clear();
+        $("player-detail").hidden = $("detail-content").hidden = true;
+        $("player-directory").hidden = false;
+        if (!loaded) void load();
+        [...$("player-rows").querySelectorAll("button")].find(button=>button.dataset.playerId===returnTo)?.focus();
+      }
+    },
     dispose() {
-      alive = false; ++listRequest; ++detailRequest; ++soloRequest;
+      alive = false; ++listRequest; ++detailRequest; ++soloRequest; ++rankedRequest; ++nameRequest; fishNames.clear(); detailReport = null;
       $("player-rows").replaceChildren();
-      for (const id of ["player-account","player-metrics","player-fish","player-matches","solo-metrics","solo-rows","solo-pending","solo-status","solo-range"]) $(id).replaceChildren();
+      for (const id of ["player-account","player-metrics","player-fish","player-matches","solo-metrics","solo-rows","solo-pending","solo-status","solo-range","fish-name-status","ranked-history-metrics","ranked-history-status","ranked-history-range","solo-account-summary","ranked-account-summary"]) $(id).replaceChildren();
       $("solo-content").hidden = true;
       $("detail-title").textContent = "玩家資訊";
       $("detail-content").hidden = $("player-list").hidden = true;

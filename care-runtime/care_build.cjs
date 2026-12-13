@@ -14,6 +14,12 @@ async function build() {
     await fs.copyFile(path.join(__dirname,"referee.pck"),binary+".pck");
     const smoke = await calculate({action:"inspect",payload:"AAAAAA=="},{binary});
     if (smoke.valid !== false) throw new Error("Unexpected referee smoke result.");
+    const names = await calculate({action:"admin_fish_names",payload:"AAAAAA=="},
+      {binary,script:path.join(__dirname,"admin_fish_names.gd")});
+    if (names.valid !== false) throw new Error("Unexpected fish-name decoder result.");
+    const fixture = JSON.parse(await fs.readFile(path.join(__dirname,"admin_fish_names_fixture.json"),"utf8"));
+    const currentNames = await calculate(fixture,{binary,script:path.join(__dirname,"admin_fish_names.gd")});
+    if (!currentNames.valid || currentNames.fish[0]?.name !== "改名後的小浪🐟") throw new Error("Fish-name fixture failed.");
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
   const assets = JSON.parse(await fs.readFile(path.join(__dirname,"site-files.json"),"utf8"));
   await fs.mkdir("public",{recursive:true});
