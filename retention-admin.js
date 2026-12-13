@@ -72,7 +72,7 @@ export function createPlayerTimeline(rpc,accessLost){
    if(start&&start>=r.total){offset=Math.max(0,Math.ceil(r.total/20)-1)*20;return load();}
    loaded=true;const s=r.summary;
    $('timeline-metrics').append(metric('已觀測遊玩次數',nf.format(s.sessions)),metric('前景有效時間（估計）',Math.round(s.active_ms/60000)+' 分鐘'),metric('最後行為紀錄',date(s.last_observed)));
-   $('timeline-state').textContent=r.state?`${stages[r.state.stage]} · ${r.state.coverage==='legacy'?'目前只有既有資料，無法還原過程。':'已有新版行為觀測；記錄不能直接證明離開原因。'}`:'管理員或測試帳號不納入流失統計。';
+   $('timeline-state').textContent=r.state?`${stages[r.state.stage]} · ${r.state.coverage==='legacy'?'目前只有既有資料，無法還原過程。':'已有新版行為觀測；記錄不能直接證明離開原因。'}`:'此帳號已排除留存與流失統計，既有紀錄仍可查閱。';
    for(const e of r.items){const row=el('tr'),content=el('td'),detail=e.detail||{};content.append(el('strong',names[e.kind]||e.kind));
     const parts=[];
     if(detail.code)parts.push(errors[detail.code]||'異常');if(detail.turn!==undefined)parts.push('第 '+detail.turn+' 回合');
