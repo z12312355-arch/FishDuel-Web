@@ -6,6 +6,6 @@
   "start_url": "./",
   "display": "browser",
   "icons": [
-    {"src": "./index.icon.png?v=92273f45dfc204fa", "sizes": "512x512", "type": "image/png"}
+    {"src": "./index.icon.png?v=9787d17498f1ea17", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }

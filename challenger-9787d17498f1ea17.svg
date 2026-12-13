@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 216 216">
+  <title>My Fish King</title>
+  <rect width="216" height="216" fill="#102531"/>
+  <g transform="translate(20 49) scale(0.8)">
+<g stroke="#142831" stroke-width="4.5" stroke-linejoin="round">
+    <path fill="#c74c2d" d="M51 48Q77 19 112 6l5 31 12-6 1 28-19 9z"/>
+    <path fill="#cf512d" d="M127 77c23 0 40-23 81-40-12 13-18 23-25 40-9 6-18 9-27 11 18 1 28 13 43 41-34-10-56-32-72-35z"/>
+    <path fill="#ee7134" d="M9 62l10-3C34 32 63 27 86 32c25 5 42 26 58 51-18 14-38 23-60 26-28 5-54-8-68-29L7 69q-3-5 2-7z"/>
+  </g>
+  <path fill="#ffdc9d" d="M10 71q10-3 24 3c26 15 57 26 96 17-19 11-38 17-55 17-27 1-46-15-65-37z"/>
+  <path fill="#9e3d2b" d="M58 33Q51 41 46 56q-3 9-9 12l-12-3q11-18 19-28zM72 46h9l-12 22 8 17-10-3-8-15zM92 47l9 2-12 22 7 18-9-3-8-16zM110 53l8 3-11 19 6 15-8-2-8-14z"/>
+  <path d="M24 56q10-6 25-8c-1 12-7 19-17 19q-7-1-8-11z" fill="#fff0ce" stroke="#142831" stroke-width="2.5"/>
+  <path d="M25 56q5-3 10-4c1 5-2 10-6 10q-4-1-4-6z" fill="#512e47"/>
+  <circle cx="28" cy="55.7" r="1.55" fill="#fff9e9"/>
+  <path d="M20 58q5-10 23-12l11-1-5 5q-18 2-29 8zM9 69q12-1 22 3l4-1-2 5q-14-6-22-4z" fill="#142831"/>
+  <path d="M62 83c17 1 33 13 43 33-19-5-34-15-43-33z" fill="#ad402c" stroke="#142831" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M67 87q17 11 29 23-18-9-29-23z" fill="#ec743b"/>
+  </g>
+</svg>
