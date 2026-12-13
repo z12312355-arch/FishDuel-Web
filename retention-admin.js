@@ -18,21 +18,60 @@ function failure(error,target,accessLost){if(denied(error))accessLost('管理員
 
 export function createRetentionAdmin(rpc,accessLost){
  let alive=true,loaded=false,request=0,departureRequest=0,offset=0,query={audience:'players',start_event:'new',lookback_days:30},stage='all';
- let cupRequest=0;
+ const cupLabels={won:'贏過新手盃',seen:'看過力鬥盃賽事卡',entered:'已報名力鬥盃'};
+ const cupEmpty={won:'尚無一般玩家贏過新手盃。',seen:'尚未觀測到新手盃得主看到力鬥盃賽事卡。',entered:'尚無新手盃得主報名力鬥盃。'};
+ let cupRequest=0,cupStage=null,cupOffset=0;
+ function resetCupList(){
+  $('cup-player-list').hidden=!cupStage;
+  $('cup-player-title').textContent=cupStage?cupLabels[cupStage]+'的玩家':'';
+  $('cup-player-status').textContent=cupStage?'正在讀取玩家清單…':'';
+  $('cup-player-rows').replaceChildren();
+  $('cup-player-table').hidden=$('cup-player-pages').hidden=true;
+  for(const key of Object.keys(cupLabels)){
+   const button=$('cup-count-'+key);
+   button.setAttribute('aria-expanded',String(cupStage===key));
+   button.className=cupStage===key?'primary':'secondary';
+  }
+ }
+ function cupRow(player){
+  const row=el('tr'),name=el('td'),link=el('a',player.display_name);
+  link.href='#players?'+new URLSearchParams({player:player.id,view:'timeline'});name.append(link);
+  const win=el('td',player.first_won_at?date(player.first_won_at):'已獲勝，結算時間未留存');
+  if(!player.first_won_at&&player.winning_entry_at)win.append(el('small','勝場報名於 '+date(player.winning_entry_at)));
+  row.append(name,win,el('td',player.first_seen_at?date(player.first_seen_at):'尚無觀看紀錄'),
+   el('td',player.first_entered_at?date(player.first_entered_at):'尚無報名紀錄'));
+  return row;
+ }
  async function loadCupTransition(){
   const current=++cupRequest;
-  $('cup-transition-metrics').replaceChildren();
+  resetCupList();
   $('cup-transition-status').textContent='正在讀取盃賽進度…';
   try{
-   const r=await rpc('fishduel_admin_cup_transition',{});
+   const r=await rpc('fishduel_admin_cup_transition_players',{stage_filter:cupStage,page_offset:cupOffset});
    if(!alive||current!==cupRequest)return;
-   $('cup-transition-metrics').append(
-    metric('贏過新手盃',nf.format(r.won)+' 人'),
-    metric('看過力鬥盃賽事卡（有觀測）',nf.format(r.seen)+' 人'),
-    metric('已報名力鬥盃（含歷史）',nf.format(r.entered)+' 人'));
+   for(const [key,label] of Object.entries(cupLabels)){
+    const button=$('cup-count-'+key),count=nf.format(r[key])+' 人';
+    button.disabled=false;button.textContent=count;button.setAttribute('aria-label',label+'，'+count+'，查看玩家清單');
+   }
    $('cup-transition-status').textContent='賽事卡自 '+date(r.tracking_since)+' 起觀測。已觀測到看卡後報名的有 '+nf.format(r.entered_after_view)+' 人。更早的報名仍計入，當時的看卡情況未知。';
-  }catch(e){if(alive&&current===cupRequest)failure(e,'cup-transition-status',accessLost);}
+   if(!cupStage)return;
+   const total=r[cupStage];
+   if(cupOffset&&cupOffset>=total){cupOffset=Math.max(0,Math.ceil(total/20)-1)*20;return loadCupTransition();}
+   $('cup-player-status').textContent=total?`第 ${cupOffset+1}–${cupOffset+r.items.length} 位，共 ${nf.format(total)} 位 · 台灣時間`:cupEmpty[cupStage];
+   $('cup-player-rows').replaceChildren(...r.items.map(cupRow));
+   $('cup-player-table').hidden=!total;$('cup-player-pages').hidden=total<=20;
+   $('cup-prev').disabled=cupOffset===0;$('cup-next').disabled=cupOffset+r.items.length>=total;
+  }catch(e){
+   if(!alive||current!==cupRequest)return;
+   $('cup-player-status').textContent='';
+   failure(e,'cup-transition-status',accessLost);
+  }
  }
+ for(const key of Object.keys(cupLabels))$('cup-count-'+key).onclick=()=>{
+  cupStage=cupStage===key?null:key;cupOffset=0;void loadCupTransition();
+ };
+ $('cup-prev').onclick=()=>{cupOffset=Math.max(0,cupOffset-20);void loadCupTransition();};
+ $('cup-next').onclick=()=>{cupOffset+=20;void loadCupTransition();};
  async function load(){
   const current=++request;loaded=true;
   for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel'])$(id).replaceChildren();
@@ -72,7 +111,16 @@ export function createRetentionAdmin(rpc,accessLost){
  $('refresh-retention').onclick=()=>{void load();void loadDepartures();void loadCupTransition();};
  $('departure-filter').onsubmit=e=>{e.preventDefault();stage=$('departure-stage').value;offset=0;void loadDepartures();};
  $('departure-prev').onclick=()=>{offset=Math.max(0,offset-20);void loadDepartures();};$('departure-next').onclick=()=>{offset+=20;void loadDepartures();};
- return {show(){if(!loaded){void load();void loadDepartures();void loadCupTransition();}},dispose(){alive=false;++request;++departureRequest;for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel','departure-rows','departure-stages','retention-status','retention-started','departure-status','departure-range','cup-transition-metrics','cup-transition-status'])$(id).replaceChildren();}};
+ return {
+  show(){if(!loaded){void load();void loadDepartures();void loadCupTransition();}},
+  dispose(){
+   alive=false;++request;++departureRequest;++cupRequest;cupStage=null;resetCupList();
+   for(const key of Object.keys(cupLabels)){
+    const button=$('cup-count-'+key);button.textContent='讀取中';button.disabled=true;button.removeAttribute('aria-label');
+   }
+   for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel','departure-rows','departure-stages','retention-status','retention-started','departure-status','departure-range','cup-transition-status'])$(id).replaceChildren();
+  }
+ };
 }
 
 export function createPlayerTimeline(rpc,accessLost){
