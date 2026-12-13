@@ -18,6 +18,21 @@ function failure(error,target,accessLost){if(denied(error))accessLost('管理員
 
 export function createRetentionAdmin(rpc,accessLost){
  let alive=true,loaded=false,request=0,departureRequest=0,offset=0,query={audience:'players',start_event:'new',lookback_days:30},stage='all';
+ let cupRequest=0;
+ async function loadCupTransition(){
+  const current=++cupRequest;
+  $('cup-transition-metrics').replaceChildren();
+  $('cup-transition-status').textContent='正在讀取盃賽進度…';
+  try{
+   const r=await rpc('fishduel_admin_cup_transition',{});
+   if(!alive||current!==cupRequest)return;
+   $('cup-transition-metrics').append(
+    metric('贏過新手盃',nf.format(r.won)+' 人'),
+    metric('看過力鬥盃賽事卡（有觀測）',nf.format(r.seen)+' 人'),
+    metric('已報名力鬥盃（含歷史）',nf.format(r.entered)+' 人'));
+   $('cup-transition-status').textContent='賽事卡自 '+date(r.tracking_since)+' 起觀測。已觀測到看卡後報名的有 '+nf.format(r.entered_after_view)+' 人。更早的報名仍計入，當時的看卡情況未知。';
+  }catch(e){if(alive&&current===cupRequest)failure(e,'cup-transition-status',accessLost);}
+ }
  async function load(){
   const current=++request;loaded=true;
   for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel'])$(id).replaceChildren();
@@ -54,10 +69,10 @@ export function createRetentionAdmin(rpc,accessLost){
   }catch(e){if(alive&&current===departureRequest)failure(e,'departure-status',accessLost);}
  }
  $('retention-filters').onsubmit=e=>{e.preventDefault();query={audience:$('retention-audience').value,start_event:$('retention-trigger').value,lookback_days:Number($('retention-days').value)};void load();};
- $('refresh-retention').onclick=()=>{void load();void loadDepartures();};
+ $('refresh-retention').onclick=()=>{void load();void loadDepartures();void loadCupTransition();};
  $('departure-filter').onsubmit=e=>{e.preventDefault();stage=$('departure-stage').value;offset=0;void loadDepartures();};
  $('departure-prev').onclick=()=>{offset=Math.max(0,offset-20);void loadDepartures();};$('departure-next').onclick=()=>{offset+=20;void loadDepartures();};
- return {show(){if(!loaded){void load();void loadDepartures();}},dispose(){alive=false;++request;++departureRequest;for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel','departure-rows','departure-stages','retention-status','retention-started','departure-status','departure-range'])$(id).replaceChildren();}};
+ return {show(){if(!loaded){void load();void loadDepartures();void loadCupTransition();}},dispose(){alive=false;++request;++departureRequest;for(const id of ['retention-metrics','retention-cohorts','retention-errors','retention-funnel','departure-rows','departure-stages','retention-status','retention-started','departure-status','departure-range','cup-transition-metrics','cup-transition-status'])$(id).replaceChildren();}};
 }
 
 export function createPlayerTimeline(rpc,accessLost){

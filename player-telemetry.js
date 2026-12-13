@@ -29,7 +29,8 @@ export function createTelemetry({send,now=Date.now,uuid=()=>crypto.randomUUID(),
     lastEvent=time;
     if(kind==='screen_view') {
       const next=screens.has(input.screen)?input.screen:'unknown';
-      if(next===screen) return;
+      // A cup card can appear while the player stays on the competition screen.
+      if(next===screen && !(next==='competition' && input.event==='cup_d')) return;
       screen=next;
     }
     const detail=cleanDetail(input);
