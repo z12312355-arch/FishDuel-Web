@@ -1,3 +1,4 @@
+import {createPlayerAdmin} from "./player-admin.js";
 const $ = id => document.getElementById(id);
 // Keep the report's scroll area within Safari's keyboard and accessory bar.
 function fitKeyboard() {
@@ -9,7 +10,7 @@ function fitKeyboard() {
   if (!clipped) return;
   requestAnimationFrame(() => {
     const field = document.activeElement;
-    if (field?.matches("#filters :is(input,select)")) field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    if (field?.matches(".filters :is(input,select)")) field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
   });
 }
 window.visualViewport?.addEventListener("resize", fitKeyboard);
@@ -35,6 +36,8 @@ const columns = [
 const matrixMessage = "全表平均以所有符合篩選的對手計算，和局計入總場數。";
 let requestId = 0;
 let rpc;
+let playersAdmin;
+let accessClosed = false;
 let data;
 let rowsByLabel;
 let pairs;
@@ -216,6 +219,7 @@ function filters() {
 
 async function load(event) {
   event?.preventDefault();
+  if (accessClosed) return;
   const options = filters();
   if (options.from_day > options.through_day ||
       options.rating_min !== null && options.rating_max !== null && options.rating_min > options.rating_max) {
@@ -231,8 +235,7 @@ async function load(event) {
   } catch (error) {
     if (current !== requestId) return;
     if (error.code === "42501") {
-      $("workspace").hidden = true;
-      notice("此帳號沒有積分賽後台權限。請用有管理員資格的 Google 帳號登入。");
+      closeAccess("此帳號沒有後臺權限。請用有管理員資格的 Google 帳號登入。");
     } else {
       $("status").textContent = error.code === "PGRST202" ? "資料庫還未安裝積分賽分析功能。" : "讀取失敗，請稍後重試。";
     }
@@ -244,13 +247,30 @@ function notice(text) {
   $("access").hidden = false;
 }
 
+function closeAccess(message) {
+  accessClosed = true;
+  ++requestId;
+  playersAdmin?.dispose();
+  $("workspace").hidden = true;
+  $("results").hidden = true;
+  notice(message);
+}
+
 async function start() {
+  let call;
   if (preview) {
     $("source").textContent = "本機測試資料";
     rpc = async options => {
       const response = await fetch("/preview-rpc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(options)});
       if (!response.ok) throw Error("Preview query failed");
       return response.json();
+    };
+    call = async (name,args) => {
+      const response = await fetch("/preview-players",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name,args}),signal:AbortSignal.timeout(15000)});
+      const result = await response.json();
+      if (!response.ok) throw result;
+      return result;
     };
   } else {
     try {
@@ -267,20 +287,27 @@ async function start() {
         notice("請先回遊戲，使用管理員的 Google 帳號登入，再開啟這個後台。");
         return;
       }
+      const accountId = session.session.user.id;
       client.auth.onAuthStateChange((event,session) => {
-        if (event === "SIGNED_OUT" || !session) {
-          ++requestId;
-          $("workspace").hidden = true;
-          $("results").hidden = true;
-          notice("登入已結束，請回遊戲重新登入。");
+        if (event === "SIGNED_OUT" || !session || session.user.id !== accountId) {
+          closeAccess("登入已結束或帳號已切換，請回遊戲重新登入後重新開啟後臺。");
         }
       });
+      call = async (name,args) => {
+        const {data,error} = await client.rpc(name,args).abortSignal(AbortSignal.timeout(15000));
+        if (error) throw error;
+        return data;
+      };
+      if (await call("fishduel_is_game_admin") !== true) {
+        closeAccess("此帳號沒有後臺權限。請用有管理員資格的 Google 帳號登入。");
+        return;
+      }
       async function refreshActivity() {
         const button = $("refresh-overview");
         button.disabled = true;
         try {
-          const {data,error} = await client.rpc("fishduel_activity_overview");
-          if (error) throw error;
+          const data = await call("fishduel_activity_overview");
+          if (accessClosed) return;
           const date = value => new Date(value).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
           $("active-day").textContent = data.active_day;
           $("active-week").textContent = data.active_week;
@@ -289,7 +316,7 @@ async function start() {
           for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = data[id] ?? "—";
           $("activity-time").textContent = (data.latest ? "最近對戰活動 " + date(data.latest) : "近 7 天沒有對戰活動") + "　·　更新於 " + date(data.as_of) + "（台灣時間）";
         } catch (error) {
-          if (error.code === "42501") { $("overview").hidden = true; return; }
+          if (error.code === "42501") { closeAccess("管理員權限已失效，請回遊戲重新登入。"); return; }
           for (const id of ["active-day","active-week","signed-day","saved-players","visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent = "—";
           $("activity-time").textContent = "無法讀取玩家概況，請重新整理。";
         } finally { button.disabled = false; }
@@ -297,20 +324,31 @@ async function start() {
       }
       $("refresh-overview").addEventListener("click",refreshActivity);
       void refreshActivity();
-      rpc = async options => {
-        const {data,error} = await client.rpc("fishduel_ranked_analytics",options);
-        if (error) throw error;
-        return data;
-      };
+      rpc = options => call("fishduel_ranked_analytics",options);
     } catch {
       notice("目前無法連線到遊戲的登入服務。");
       return;
     }
   }
+  if (accessClosed) return;
+  playersAdmin = createPlayerAdmin(call,closeAccess);
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
   for (const id of ["row-page","col-page"]) $(id).addEventListener("change",renderMatrix);
-  await load();
+  let analyticsLoaded = false;
+  function selectSection(section) {
+    if (accessClosed) return;
+    const players = section !== "analytics";
+    $("player-workspace").hidden = !players;
+    $("analytics-workspace").hidden = players;
+    $("show-players").setAttribute("aria-pressed",String(players));
+    $("show-analytics").setAttribute("aria-pressed",String(!players));
+    if (players) playersAdmin.show();
+    else if (!analyticsLoaded) { analyticsLoaded = true; void load(); }
+  }
+  $("show-players").addEventListener("click",() => selectSection("players"));
+  $("show-analytics").addEventListener("click",() => selectSection("analytics"));
+  selectSection(location.hash === "#analytics" ? "analytics" : "players");
 }
 
 start();
