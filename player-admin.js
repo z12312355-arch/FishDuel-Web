@@ -5,6 +5,10 @@ const dateFormat = new Intl.DateTimeFormat("zh-TW", {
 });
 const date = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "尚無紀錄";
 const num = value => value === null || value === undefined ? "—" : number.format(value);
+const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
+  cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座"};
+const soloResults = {win:"勝",loss:"敗（含和局）",entered:"已報名／未回報結果",ready:"待結算",
+  abandoned:"已中斷",invalid:"驗證失敗",unknown:"狀態待確認"};
 function el(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -19,6 +23,7 @@ function metric(label, value) {
 
 export function createPlayerAdmin(rpc, accessLost) {
   let listRequest = 0, detailRequest = 0, offset = 0, total = 0, selected = null, fishOffset = 0;
+  let soloRequest = 0, soloOffset = 0;
   let alive = true, loaded = false, returnTo = null;
   let query = {};
   const pageSize = 25;
@@ -31,7 +36,7 @@ export function createPlayerAdmin(rpc, accessLost) {
       accessLost("登入已失效或此帳號沒有管理員權限，請回遊戲重新登入。");
     } else {
       $(target).textContent = error.code === "PGRST202"
-        ? "玩家管理功能尚未安裝，請先套用 player_admin.sql。"
+        ? (target === "solo-status" ? "單機紀錄功能尚未安裝，請先套用 player_admin_solo.sql。" : "玩家管理功能尚未安裝，請先套用 player_admin.sql。")
         : "讀取失敗，請按重新整理重試。";
     }
   }
@@ -137,9 +142,51 @@ export function createPlayerAdmin(rpc, accessLost) {
     }
     $("detail-content").hidden = false;
   }
+  async function loadSolo(start = 0) {
+    if (!alive || !selected) return;
+    const id = selected, current = ++soloRequest;
+    soloOffset = start;
+    $("solo-content").hidden = true;
+    for (const key of ["solo-metrics","solo-rows","solo-pending","solo-range"]) $(key).replaceChildren();
+    $("solo-prev").disabled = $("solo-next").disabled = true;
+    $("solo-status").textContent = "正在讀取單機比賽紀錄…";
+    try {
+      const report = await rpc("fishduel_admin_player_solo",{player_id:id,page_offset:start});
+      if (!alive || current !== soloRequest || selected !== id) return;
+      if (!report) { $("solo-status").textContent = "找不到這位玩家，請返回清單重新整理。"; return; }
+      const s = report.summary;
+      if (start && start >= s.total) return loadSolo(Math.max(0,Math.ceil(s.total/report.limit)-1)*report.limit);
+      $("solo-metrics").replaceChildren(...[
+        ["單機參賽次數",num(s.total)],["最後參賽時間",s.last_entered_at ? date(s.last_entered_at) : "尚無參賽紀錄"],
+        ["勝場",num(s.wins)],["敗場（含和局）",num(s.losses)],
+      ].map(([key,value]) => metric(key,value)));
+      $("solo-pending").textContent = ["entered","ready","abandoned","invalid","unknown"]
+        .map(key => soloResults[key] + " " + num(s[key])).join(" · ");
+      for (const attempt of report.items) {
+        const row = el("tr"), fish = el("td",attempt.fish_name || attempt.fish_id);
+        if (attempt.fish_name) fish.append(el("small",attempt.fish_id));
+        row.append(el("td",date(attempt.entered_at)),el("td",cupNames[attempt.event] || attempt.event),fish,
+          el("td",soloResults[attempt.result] || soloResults.unknown));
+        $("solo-rows").append(row);
+      }
+      if (!report.items.length) {
+        const row = el("tr"), cell = el("td","尚無伺服器登錄的單機參賽紀錄。","caption");
+        cell.colSpan = 4; row.append(cell); $("solo-rows").append(row);
+      }
+      $("solo-range").textContent = s.total ? `${num(start+1)}–${num(start+report.items.length)} / ${num(s.total)} 場` : "0 場";
+      $("solo-prev").disabled = start === 0;
+      $("solo-next").disabled = start + report.limit >= s.total;
+      $("solo-status").textContent = "更新於 " + date(report.as_of) + "（台灣時間）";
+      $("solo-content").hidden = false;
+    } catch (error) {
+      if (alive && current === soloRequest && selected === id) failure(error,"solo-status");
+    }
+  }
   async function detail(id, start = 0, focus = false) {
     if (!alive) return;
+    const newSelection = selected !== id || focus;
     selected = id; fishOffset = start;
+    if (newSelection) void loadSolo();
     const current = ++detailRequest;
     $("player-directory").hidden = true;
     $("player-detail").hidden = false;
@@ -163,22 +210,26 @@ export function createPlayerAdmin(rpc, accessLost) {
   $("players-prev").addEventListener("click",() => { offset = Math.max(0,offset-pageSize); void load(); });
   $("players-next").addEventListener("click",() => { offset += pageSize; void load(); });
   $("back-players").addEventListener("click",() => {
-    ++detailRequest; selected = null;
+    ++detailRequest; ++soloRequest; selected = null;
     $("player-detail").hidden = true;
     $("detail-content").hidden = true;
     $("player-directory").hidden = false;
     [...$("player-rows").querySelectorAll("button")].find(button => button.dataset.playerId === returnTo)?.focus();
   });
-  $("refresh-player-detail").addEventListener("click",() => { if (selected) void detail(selected,fishOffset); });
+  $("refresh-player-detail").addEventListener("click",() => { if (selected) { void detail(selected,fishOffset); void loadSolo(soloOffset); } });
+  $("refresh-solo").addEventListener("click",() => void loadSolo(soloOffset));
+  $("solo-prev").addEventListener("click",() => void loadSolo(Math.max(0,soloOffset-20)));
+  $("solo-next").addEventListener("click",() => void loadSolo(soloOffset+20));
   $("fish-prev").addEventListener("click",() => void detail(selected,Math.max(0,fishOffset-20)));
   $("fish-next").addEventListener("click",() => void detail(selected,fishOffset+20));
   query = readFilters();
   return {
     show() { if (!loaded) void load(); },
     dispose() {
-      alive = false; ++listRequest; ++detailRequest;
+      alive = false; ++listRequest; ++detailRequest; ++soloRequest;
       $("player-rows").replaceChildren();
-      for (const id of ["player-account","player-metrics","player-fish","player-matches"]) $(id).replaceChildren();
+      for (const id of ["player-account","player-metrics","player-fish","player-matches","solo-metrics","solo-rows","solo-pending","solo-status","solo-range"]) $(id).replaceChildren();
+      $("solo-content").hidden = true;
       $("detail-title").textContent = "玩家資訊";
       $("detail-content").hidden = $("player-list").hidden = true;
     },

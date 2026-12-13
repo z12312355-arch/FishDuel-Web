@@ -44,6 +44,17 @@
           <div id="detail-content" hidden>
             <section class="panel detail-panel"><h3>帳號資訊</h3><dl id="player-account" class="account-grid"></dl></section>
             <dl id="player-metrics" class="metrics"></dl>
+            <section class="panel detail-panel" aria-labelledby="solo-title">
+              <div class="panel-heading"><h3 id="solo-title">單機比賽紀錄</h3><button id="refresh-solo" type="button" class="secondary">重新整理單機紀錄</button></div>
+              <p id="solo-status" class="status" role="status"></p>
+              <div id="solo-content" hidden>
+                <dl id="solo-metrics" class="metrics"></dl>
+                <p id="solo-pending" class="caption"></p>
+                <p class="caption">參賽次數按伺服器登錄的單機盃賽計算，包含尚未結算的參賽。中斷、待結算與驗證失敗不計勝敗；和局依遊戲進度規則計為敗。純離線及舊版未留紀錄的場次不列入。</p>
+                <div class="scroll"><table class="player-table"><caption class="sr-only">單機參賽與結算紀錄，最新參賽優先</caption><thead><tr><th scope="col">參賽時間</th><th scope="col">盃賽</th><th scope="col">出賽魚隻（目前名稱）</th><th scope="col">結果／狀態</th></tr></thead><tbody id="solo-rows"></tbody></table></div>
+                <div class="pages"><span id="solo-range" class="caption"></span><div class="pager"><button id="solo-prev" class="secondary" type="button">上一頁單機紀錄</button><button id="solo-next" class="secondary" type="button">下一頁單機紀錄</button></div></div>
+              </div>
+            </section>
             <section class="panel detail-panel"><div class="panel-heading"><h3>照護魚隻</h3><span id="fish-range" class="caption"></span></div>
               <p class="caption">列出伺服器登錄且仍持有的照護魚隻。名稱與能力取最近驗證的出賽資料；尚未驗證者顯示魚隻編號。飽食度是記錄值，未扣除之後的自然消耗。</p>
               <div id="player-fish" class="fish-grid"></div>
