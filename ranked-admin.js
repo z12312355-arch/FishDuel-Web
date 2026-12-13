@@ -35,6 +35,18 @@ const columns = [
   ["pick", "出場率"], ["rate", "勝率"], ["wins", "勝"], ["losses", "敗"], ["draws", "和"],
 ];
 const matrixMessage = "全表平均以所有符合篩選的對手計算，和局計入總場數。";
+const matchModes = {
+  human: ["真人積分", "每場計雙方各一筆出場，和局計入勝率分母。"],
+  bot: ["電腦新秀賽", "每場只計玩家一筆出場，電腦僅列為對手。"],
+  solo: ["單人賽", "只統計伺服器已結算且保存出賽配置的單人賽，每場計玩家一筆出場。舊場次、純離線場次缺少配置時不納入；和局按實際戰鬥結果列為和。"],
+  free: ["自由挑戰", "只統計已完成的自由挑戰，包含主動挑戰方與守方各一筆出場；不含好友約戰。結果依既有對戰回報，和局計入勝率分母。"],
+};
+const usesRating = () => ["human","bot"].includes($("mode").value);
+function syncMode() {
+  $("rating-filters").hidden = !usesRating();
+  for (const id of ["rating-min","rating-max","rating-gap"]) $(id).disabled = !usesRating();
+  $("analytics-scope").textContent = matchModes[$("mode").value][1];
+}
 let requestId = 0;
 let rpc;
 let playersAdmin;
@@ -194,11 +206,13 @@ function show(report, options) {
   renderMatrix();
   $("results").hidden = report.matches === 0;
   const notes = [
+    matchModes[options.match_mode][0],
     report.rules ? "規則 "+report.rules : "此區間無可統計版本",
     report.matches ? "日期依台灣時間" : "沒有符合條件的已結算對戰",
   ];
   if (report.missing_winners) notes.push(number.format(report.missing_winners)+" 場歷史對戰待回填勝方");
   if (report.unversioned) notes.push(number.format(report.unversioned)+" 場缺少規則版本");
+  if (report.missing_snapshots) notes.push("所選日期內另有 "+number.format(report.missing_snapshots)+" 場已結算單人賽缺少當時配置，未納入分析");
   if (options.dimension === "training" || options.dimension === "build" || options.rival_training) notes.push("練法依出賽屬性推估");
   if (options.actor_skill && report.pool_appearances) {
     notes.push(skills[options.actor_skill]+"出場率 "+pct(report.appearances / report.pool_appearances));
@@ -210,8 +224,8 @@ function filters() {
   const optionalNumber = id => $(id).value === "" ? null : Number($(id).value);
   return {
     from_day:$("from").value, through_day:$("through").value, match_mode:$("mode").value,
-    rules_filter:optionalNumber("rules"), rating_min:optionalNumber("rating-min"),
-    rating_max:optionalNumber("rating-max"), rating_gap_max:optionalNumber("rating-gap"),
+    rules_filter:optionalNumber("rules"), rating_min:usesRating() ? optionalNumber("rating-min") : null,
+    rating_max:usesRating() ? optionalNumber("rating-max") : null, rating_gap_max:usesRating() ? optionalNumber("rating-gap") : null,
     dimension:$("dimension").value,
     actor_species:$("actor-species").value || null, actor_skill:$("actor-skill").value || null,
     rival_training:$("rival-training").value || null,
@@ -222,13 +236,13 @@ async function load(event) {
   event?.preventDefault();
   if (accessClosed) return;
   const options = filters();
+  const current = ++requestId;
+  $("results").hidden = true;
   if (options.from_day > options.through_day ||
       options.rating_min !== null && options.rating_max !== null && options.rating_min > options.rating_max) {
     $("status").textContent = "請確認截止日期及最高積分大於或等於起始值。";
     return;
   }
-  const current = ++requestId;
-  $("results").hidden = true;
   $("status").textContent = "正在讀取對戰統計…";
   try {
     const report = await rpc(options);
@@ -238,7 +252,7 @@ async function load(event) {
     if (error.code === "42501") {
       closeAccess("此帳號沒有後臺權限。請用有管理員資格的 Google 帳號登入。");
     } else {
-      $("status").textContent = error.code === "PGRST202" ? "資料庫還未安裝積分賽分析功能。" : "讀取失敗，請稍後重試。";
+      $("status").textContent = ["PGRST202","22023"].includes(error.code) ? "資料庫尚未支援此分析條件，請確認賽事分析已更新。" : "讀取失敗，請稍後重試。";
     }
   }
 }
@@ -329,6 +343,12 @@ async function start() {
   retentionAdmin=createRetentionAdmin(call,closeAccess);
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
+  syncMode();
+  $("mode").addEventListener("change",() => {
+    syncMode();
+    $("rules").replaceChildren(new Option("最新適用版本",""));
+    void load();
+  });
   for (const id of ["row-page","col-page"]) $(id).addEventListener("change",renderMatrix);
   let analyticsLoaded = false, overviewLoaded = false, overviewRequest = 0;
   async function loadOverview() {

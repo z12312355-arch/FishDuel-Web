@@ -34,7 +34,7 @@
           <div><dt>近 7 天單機參賽玩家</dt><dd id="overview-solo-players">—</dd><small id="overview-solo-week"></small></div>
         </dl>
         <p id="overview-accounts" class="caption"></p>
-        <div class="quick-links"><a class="panel" href="#players"><strong>查看玩家與魚隻</strong><span>搜尋帳號、確認存檔、追蹤單機及積分賽紀錄 →</span></a><a class="panel" href="#analytics"><strong>分析積分賽表現</strong><span>比較魚種、屬性練法與對陣勝率 →</span></a></div>
+        <div class="quick-links"><a class="panel" href="#players"><strong>查看玩家與魚隻</strong><span>搜尋帳號、確認存檔、追蹤單機及積分賽紀錄 →</span></a><a class="panel" href="#analytics"><strong>分析各類賽事表現</strong><span>比較魚種、屬性練法與對陣勝率 →</span></a></div>
       <section id="overview" class="panel">
         <div class="panel-heading"><h2>近期活動</h2></div>
         <dl class="metrics">
@@ -142,17 +142,17 @@
         <section class="panel"><h3>近期技術線索</h3><p class="caption">依上方觀測對象與日期範圍統計，最多顯示 20 組。搭配玩家時間軸檢查，不直接視為流失原因。</p><div class="scroll"><table><caption class="sr-only">技術異常分類</caption><thead><tr><th scope="col">異常</th><th scope="col">裝置</th><th scope="col">遊戲版本</th><th scope="col">次數／人數</th></tr></thead><tbody id="retention-errors"></tbody></table></div></section>
       </section>
       <section id="analytics-workspace" aria-labelledby="analytics-title" hidden>
-        <div class="page-heading"><div><p class="eyebrow">賽事分析</p><h2 id="analytics-title">積分賽配置與勝率</h2><p class="caption">比較配置與對陣表現；個別玩家的比賽請從玩家管理查看。</p></div></div>
+        <div class="page-heading"><div><p class="eyebrow">賽事分析</p><h2 id="analytics-title">賽事配置與勝率</h2><p class="caption">分別查看積分賽、單人賽與自由挑戰的配置及對陣表現。</p></div></div>
       <form id="filters" class="filters">
         <label>開始日期<input id="from" type="date" required></label>
         <label>結束日期<input id="through" type="date" required></label>
-        <label>對戰類型<select id="mode"><option value="human">真人積分</option><option value="bot">電腦新秀賽</option></select></label>
+        <label>對戰類型<select id="mode"><option value="human">真人積分</option><option value="bot">電腦新秀賽</option><option value="solo">單人賽</option><option value="free">自由挑戰</option></select></label>
         <label>規則版本<select id="rules"><option value="">最新適用版本</option></select></label>
         <label>比較維度<select id="dimension">
           <option value="training">屬性練法</option><option value="species">魚種</option><option value="body">體型</option>
           <option value="passive">被動</option><option value="skills">雙招</option><option value="ultimate">必殺技</option>
           <option value="build">完整配置</option></select></label>
-        <details><summary>賽前積分篩選</summary><div class="rating">
+        <details id="rating-filters"><summary>賽前積分篩選</summary><div class="rating">
           <label>雙方最低積分<input id="rating-min" type="number" inputmode="numeric" step="1" placeholder="不限"></label>
           <label>雙方最高積分<input id="rating-max" type="number" inputmode="numeric" step="1" placeholder="不限"></label>
           <label>雙方最大積分差<input id="rating-gap" type="number" inputmode="numeric" min="0" step="1" placeholder="不限"></label>
@@ -164,6 +164,7 @@
         </div></details>
         <button class="primary" type="submit">更新統計</button>
       </form>
+      <p id="analytics-scope" class="caption"></p>
       <p id="status" role="status">正在載入…</p>
       <section id="results" hidden>
         <dl class="metrics">
