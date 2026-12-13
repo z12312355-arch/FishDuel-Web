@@ -1,5 +1,5 @@
 import {createRetentionAdmin} from './retention-admin.js';
-import {createPlayerAdmin} from "./player-admin.js";
+import {createPlayerAdmin, cupNames} from "./player-admin.js";
 const $ = id => document.getElementById(id);
 // Keep the report's scroll area within Safari's keyboard and accessory bar.
 function fitKeyboard() {
@@ -43,6 +43,10 @@ const matchModes = {
 };
 const usesRating = () => ["human","bot"].includes($("mode").value);
 function syncMode() {
+  const solo = $("mode").value === "solo";
+  $("solo-cup-filter").hidden = !solo;
+  $("analytics-cup").disabled = !solo;
+  if (!solo) $("analytics-cup").value = "";
   $("rating-filters").hidden = !usesRating();
   for (const id of ["rating-min","rating-max","rating-gap"]) $(id).disabled = !usesRating();
   $("analytics-scope").textContent = matchModes[$("mode").value][1];
@@ -182,6 +186,27 @@ function renderMatrix() {
   }
 }
 
+function renderSoloCups(cups, selected) {
+  const rows = new Map(cups.map(row => [row.event,row]));
+  const names = new Map(Object.entries(cupNames));
+  for (const id of rows.keys()) if (!names.has(id)) names.set(id,id);
+  if (selected && !names.has(selected)) names.set(selected,selected);
+  const options = [new Option("全部盃賽","")];
+  const body = $("solo-cup-rows");
+  body.replaceChildren();
+  for (const [id,name] of names) {
+    options.push(new Option(name,id));
+    if (selected && selected !== id) continue;
+    const {settled,wins,uncleared} = rows.get(id) || {settled:0,wins:0,uncleared:0};
+    const row = body.insertRow();
+    row.append(el("th",name,{scope:"row"}));
+    for (const value of [settled,wins,uncleared]) row.insertCell().textContent = number.format(value);
+    row.insertCell().textContent = pct(settled ? wins / settled : null);
+  }
+  $("analytics-cup").replaceChildren(...options);
+  $("analytics-cup").value = selected || "";
+}
+
 function show(report, options) {
   data = report;
   rowsByLabel = new Map(report.lineup.map(row => [row.label,row]));
@@ -207,6 +232,7 @@ function show(report, options) {
   $("results").hidden = report.matches === 0;
   const record = report.solo_record;
   if (record) {
+    renderSoloCups(report.solo_cups,options.cup_filter);
     $("solo-settled").textContent = number.format(record.settled);
     $("solo-wins").textContent = number.format(record.wins);
     $("solo-uncleared").textContent = number.format(record.uncleared);
@@ -233,6 +259,7 @@ function filters() {
   const optionalNumber = id => $(id).value === "" ? null : Number($(id).value);
   return {
     from_day:$("from").value, through_day:$("through").value, match_mode:$("mode").value,
+    cup_filter:$("mode").value === "solo" ? $("analytics-cup").value || null : null,
     rules_filter:optionalNumber("rules"), rating_min:usesRating() ? optionalNumber("rating-min") : null,
     rating_max:usesRating() ? optionalNumber("rating-max") : null, rating_gap_max:usesRating() ? optionalNumber("rating-gap") : null,
     dimension:$("dimension").value,
@@ -354,11 +381,13 @@ async function start() {
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
   syncMode();
-  $("mode").addEventListener("change",() => {
+  function changeMatchScope() {
     syncMode();
     $("rules").replaceChildren(new Option("最新適用版本",""));
     void load();
-  });
+  }
+  $("mode").addEventListener("change",changeMatchScope);
+  $("analytics-cup").addEventListener("change",changeMatchScope);
   for (const id of ["row-page","col-page"]) $(id).addEventListener("change",renderMatrix);
   let analyticsLoaded = false, overviewLoaded = false, overviewRequest = 0;
   async function loadOverview() {

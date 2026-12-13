@@ -6,7 +6,7 @@ const dateFormat = new Intl.DateTimeFormat("zh-TW", {
 });
 const date = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "尚無紀錄";
 const num = value => value === null || value === undefined ? "—" : number.format(value);
-const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
+export const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
   cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座"};
 const soloResults = {win:"勝",loss:"敗（含和局）",entered:"已報名／未回報結果",ready:"待結算",
   abandoned:"已中斷",invalid:"驗證失敗",unknown:"狀態待確認"};

@@ -148,6 +148,7 @@
         <label>開始日期<input id="from" type="date" required></label>
         <label>結束日期<input id="through" type="date" required></label>
         <label>對戰類型<select id="mode"><option value="human">真人積分</option><option value="bot">電腦新秀賽</option><option value="solo">單人賽</option><option value="free">自由挑戰</option></select></label>
+        <label id="solo-cup-filter" hidden>盃賽<select id="analytics-cup" disabled><option value="">全部盃賽</option></select></label>
         <label>規則版本<select id="rules"><option value="">最新適用版本</option></select></label>
         <label>比較維度<select id="dimension">
           <option value="training">屬性練法</option><option value="species">魚種</option><option value="body">體型</option>
@@ -168,7 +169,7 @@
       <p id="analytics-scope" class="caption"></p>
       <section id="solo-record" aria-labelledby="solo-record-title" hidden>
         <h2 id="solo-record-title">單人賽通關戰績</h2>
-        <p class="caption">依所選日期統計全部已結算場次。和局計為未通關。</p>
+        <p class="caption">依所選日期與盃賽統計已結算場次。和局計為未通關。</p>
         <dl class="metrics overview-metrics">
           <div><dt>已結算場次</dt><dd id="solo-settled">0</dd></div>
           <div><dt>通關</dt><dd id="solo-wins">0</dd></div>
@@ -176,6 +177,13 @@
           <div><dt>通關率</dt><dd id="solo-clear-rate">—</dd></div>
         </dl>
         <p id="solo-coverage" class="caption"></p>
+        <section class="panel" aria-labelledby="solo-cups-title">
+          <div class="panel-heading"><h2 id="solo-cups-title">各盃賽通關戰績</h2></div>
+          <div class="scroll"><table><caption class="sr-only">所選期間各盃賽的通關場數、未通關場數與通關率</caption>
+            <thead><tr><th scope="col">盃賽</th><th scope="col">已結算</th><th scope="col">通關</th><th scope="col">未通關</th><th scope="col">通關率</th></tr></thead>
+            <tbody id="solo-cup-rows"></tbody>
+          </table></div>
+        </section>
       </section>
       <p id="status" role="status">正在載入…</p>
       <section id="results" hidden>
