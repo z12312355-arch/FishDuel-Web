@@ -197,10 +197,10 @@ function renderSoloCups(cups, selected) {
   for (const [id,name] of names) {
     options.push(new Option(name,id));
     if (selected && selected !== id) continue;
-    const {settled,wins,uncleared} = rows.get(id) || {settled:0,wins:0,uncleared:0};
+    const {challengers=0,cleared_players=0,settled=0,wins=0,uncleared=0} = rows.get(id) || {};
     const row = body.insertRow();
     row.append(el("th",name,{scope:"row"}));
-    for (const value of [settled,wins,uncleared]) row.insertCell().textContent = number.format(value);
+    for (const value of [challengers,cleared_players,settled,wins,uncleared]) row.insertCell().textContent = number.format(value);
     row.insertCell().textContent = pct(settled ? wins / settled : null);
   }
   $("analytics-cup").replaceChildren(...options);
@@ -234,6 +234,8 @@ function show(report, options) {
   if (record) {
     renderSoloCups(report.solo_cups,options.cup_filter);
     $("solo-settled").textContent = number.format(record.settled);
+    $("solo-challengers").textContent = number.format(record.challengers);
+    $("solo-cleared-players").textContent = number.format(record.cleared_players);
     $("solo-wins").textContent = number.format(record.wins);
     $("solo-uncleared").textContent = number.format(record.uncleared);
     $("solo-clear-rate").textContent = pct(record.settled ? record.wins / record.settled : null);

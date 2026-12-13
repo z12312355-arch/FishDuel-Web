@@ -188,18 +188,20 @@
       <p id="analytics-scope" class="caption"></p>
       <section id="solo-record" aria-labelledby="solo-record-title" hidden>
         <h2 id="solo-record-title">單人賽通關戰績</h2>
-        <p class="caption">依所選日期與盃賽統計已結算場次。和局計為未通關。</p>
+        <p class="caption">通關率依所選期間的已結算場次計算，和局計為未通關。同一玩家重複挑戰或通關各算一人。「全部盃賽」的總人數也會跨盃去重。</p>
         <dl class="metrics overview-metrics">
           <div><dt>已結算場次</dt><dd id="solo-settled">0</dd></div>
           <div><dt>通關</dt><dd id="solo-wins">0</dd></div>
           <div><dt>未通關</dt><dd id="solo-uncleared">0</dd></div>
           <div><dt>通關率</dt><dd id="solo-clear-rate">—</dd></div>
+          <div><dt>挑戰人數</dt><dd id="solo-challengers">0</dd></div>
+          <div><dt>通關人數</dt><dd id="solo-cleared-players">0</dd></div>
         </dl>
         <p id="solo-coverage" class="caption"></p>
         <section class="panel" aria-labelledby="solo-cups-title">
           <div class="panel-heading"><h2 id="solo-cups-title">各盃賽通關戰績</h2></div>
-          <div class="scroll"><table><caption class="sr-only">所選期間各盃賽的通關場數、未通關場數與通關率</caption>
-            <thead><tr><th scope="col">盃賽</th><th scope="col">已結算</th><th scope="col">通關</th><th scope="col">未通關</th><th scope="col">通關率</th></tr></thead>
+          <div class="scroll"><table><caption class="sr-only">各盃賽的挑戰與通關人數、場數及通關率</caption>
+            <thead><tr><th scope="col">盃賽</th><th scope="col">挑戰人數</th><th scope="col">通關人數</th><th scope="col">已結算場次</th><th scope="col">通關場數</th><th scope="col">未通關場數</th><th scope="col">通關率</th></tr></thead>
             <tbody id="solo-cup-rows"></tbody>
           </table></div>
         </section>
