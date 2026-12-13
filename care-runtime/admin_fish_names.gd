@@ -1,12 +1,10 @@
-extends SceneTree
+extends RefCounted
 
 # Read only the roster's current identity fields through the game's own decoder.
 # This script runs beside the existing referee PCK; no save or battle is changed.
-func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+static func execute(args: PackedStringArray) -> int:
 	if args.size() != 2:
-		quit(2)
-		return
+		return 2
 	var job: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var result := {"valid": false}
 	if job is Dictionary and job.get("action") == "admin_fish_names" and job.get("payload") is String:
@@ -24,7 +22,6 @@ func _initialize() -> void:
 			result = {"valid": true, "fish": fish_names}
 	var output := FileAccess.open(args[1], FileAccess.WRITE)
 	if output == null or not output.store_string(JSON.stringify(result)):
-		quit(2)
-		return
+		return 2
 	output.close()
-	quit(0)
+	return 0
