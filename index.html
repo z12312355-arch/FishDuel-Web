@@ -179,30 +179,60 @@
     @media (max-width:340px) { .report-actions { grid-template-columns:minmax(0,1fr); } }
     #announcement-save { background:#ff946f; color:#101c2b; }
     #entry-announcements { margin-top:8px; }
-    #social-panel { width:min(36rem,calc(100% - 16px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px); background:#101c2b; color:#f5f0e6; border:1px solid #415c70; border-radius:14px; padding:0; }
+    #social-panel { width:min(42rem,calc(100% - 24px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); background:#10232f; color:#f5f0e6; border:1px solid #45616b; border-radius:22px; padding:0; box-shadow:0 24px 90px #0008; font-size:16px; line-height:1.5; }
     #social-panel[open] { display:flex; flex-direction:column; }
-    #social-panel::backdrop { background:#06121bc9; }
+    #social-panel::backdrop { background:#06121bc9; backdrop-filter:blur(5px); }
     #social-panel header,.social-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-    #social-panel header { justify-content:space-between; padding:12px 16px 6px; }
+    #social-panel header { justify-content:space-between; padding:22px 24px 16px; flex-shrink:0; }
+    #social-panel header small { display:block; color:#97b4b9; font-size:10px; letter-spacing:.18em; font-weight:700; }
+    #social-panel h2 { font-size:26px; letter-spacing:.06em; }
+    #social-panel button { border-radius:10px; border-color:#3a5863; background:#1a3541; transition:background .15s; }
+    #social-panel #social-close { background:transparent; font-size:14px; }
+    #social-panel svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
     #social-panel h2,#social-panel h3,#social-panel h4,#social-panel p { margin:0; overflow-wrap:anywhere; }
     #social-panel h3 { font-size:1.08rem; }
-    #social-panel nav { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); padding:4px 8px 0; border-bottom:1px solid #415c70; }
-    #social-panel nav button { border:0; border-bottom:3px solid transparent; border-radius:0; background:transparent; padding:4px; color:#b6c6d3; }
-    #social-panel nav [aria-current="page"] { border-color:#ff946f; color:#f5f0e6; font-weight:700; }
-    #social-panel output:not(:empty) { padding:6px 16px; color:#ffcb90; }
-    .social-content { overflow-y:auto; overscroll-behavior:contain; padding:16px; min-height:0; overflow-wrap:anywhere; }
-    .social-content section { display:grid; gap:10px; margin-bottom:14px; }
-    #social-panel .social-card { display:grid; gap:5px; text-align:start; background:#203449; border:1px solid #38546a; border-radius:8px; padding:10px 12px; }
-    #social-panel .social-friend-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:stretch; }
+    #social-panel nav { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:4px; margin:0 24px; padding:5px; background:#0b1c27; border:1px solid #2b4652; border-radius:14px; flex-shrink:0; }
+    #social-panel nav button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:0; background:transparent; padding:9px 3px; color:#a8c1c7; font-size:13px; line-height:1.25; }
+    #social-panel nav [aria-current="page"] { background:#29434c; color:#ffcfad; font-weight:700; box-shadow:inset 0 0 0 1px #516069; }
+    #social-panel nav[hidden] { display:none; }
+    #social-panel output:not(:empty) { padding:10px 24px 0; color:#ffcb90; font-size:14px; flex-shrink:0; }
+    .social-content { overflow-y:auto; overscroll-behavior:contain; padding:22px 24px 24px; min-height:0; overflow-wrap:anywhere; scrollbar-color:#45616b transparent; }
+    .social-content section { display:grid; gap:12px; margin-bottom:22px; }
+    .social-content section:last-child { margin-bottom:0; }
+    #social-panel .social-card { display:grid; gap:8px; text-align:start; background:#19333f; border:1px solid #34515c; border-radius:14px; padding:14px; }
+    #social-panel .social-friend-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; border-bottom:1px solid #29444f; padding:10px 0; }
     #social-panel .social-friend-row .social-card { min-width:0; overflow-wrap:anywhere; }
-    #social-panel .social-muted { color:#b6c6d3; }
-    #social-panel button.social-card { grid-template-columns:minmax(0,1fr) auto; }
-    #social-panel button.social-card span { grid-column:1; }
-    #social-panel button.social-card::after { content:""; grid-column:2; grid-row:1 / 3; align-self:center; width:8px; height:8px; margin-right:4px; border:solid #b6c6d3; border-width:2px 2px 0 0; transform:rotate(45deg); }
-    #social-panel input:not([type=checkbox]),#social-panel select { font:inherit; color:inherit; background:#152638; border:1px solid #527387; border-radius:6px; padding:8px; min-width:0; max-width:100%; }
+    #social-panel .social-muted { color:#a8c1c7; font-size:14px; line-height:1.6; }
+    #social-panel button.social-card { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; border:0; background:transparent; padding:4px 0; }
+    #social-panel button.social-card::after { content:""; width:7px; height:7px; margin-right:8px; border:solid #83a8af; border-width:2px 2px 0 0; transform:rotate(45deg); }
+    #social-panel .social-friend-info { display:grid; gap:3px; min-width:0; }
+    #social-panel .social-avatar { display:grid; place-items:center; width:46px; height:46px; background:#294c55; color:#bde3db; border:1px solid #466f72; border-radius:16px; font-weight:700; font-size:20px; }
+    #social-panel .social-identity { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:14px; align-items:center; padding:18px; border:1px solid #52666b; border-radius:16px; background:linear-gradient(115deg,#29474c,#1b333f); }
+    #social-panel .social-identity .social-avatar { width:54px; height:54px; background:#edd6ad; color:#3a4441; border:0; }
+    #social-panel .social-identity small { display:block; margin-top:3px; font-size:12px; }
+    #social-panel .social-player-name { display:block; }
+    #social-panel .social-copy { display:flex; align-items:center; justify-content:center; gap:8px; background:#112a35; font-size:14px; }
+    #social-panel .social-copy svg { width:17px; height:17px; order:-1; }
+    #social-panel .social-empty { display:flex; flex-direction:column; align-items:center; text-align:center; padding:22px 16px 12px; gap:14px; }
+    #social-panel .social-empty > svg { width:52px; height:52px; padding:18px; box-sizing:content-box; color:#a8d6cf; background:#1a3842; border-radius:50%; }
+    #social-panel .social-empty p { color:#a8c1c7; font-size:14px; max-width:26em; }
+    #social-panel .social-empty button { margin-top:4px; min-width:160px; }
+    #social-panel .social-friend-list { gap:0; }
+    #social-panel .social-friend-list h3 { padding-bottom:8px; }
+    #social-panel .social-refresh { display:block; margin:0 auto; background:transparent; color:#a8c1c7; font-size:14px; }
+    #social-panel .social-code-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:5px 14px; background:#29454b; border:1px solid #586a66; padding:18px; border-radius:14px; }
+    #social-panel .social-code-card small { color:#d0dcd6; }
+    #social-panel .social-code-card .social-id { grid-column:1; }
+    #social-panel .social-code-card button { grid-column:2; grid-row:1 / 3; }
+    #social-panel .social-rewards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    #social-panel .social-rewards > div { display:grid; padding:12px 14px; gap:4px; background:#19333f; border:1px solid #34515c; border-radius:12px; }
+    #social-panel .social-rewards span { color:#a8c1c7; font-size:13px; }
+    #social-panel .social-rewards strong { color:#f0d09c; font-size:16px; }
+    #social-panel .social-invite-preview:not(:empty) { padding:14px; border:1px solid #678d81; background:#213f41; border-radius:12px; display:grid; gap:12px; }
+    #social-panel input:not([type=checkbox]),#social-panel select { font:inherit; font-size:16px; color:inherit; background:#0e222e; border:1px solid #527387; border-radius:10px; padding:11px 12px; min-width:0; max-width:100%; }
     #social-panel button,#social-panel select,#social-panel input:not([type=checkbox]) { min-height:44px; }
     .social-row input:not([type=checkbox]) { flex:1 1 6rem; }
-    #social-panel .social-id { font:700 1.15rem ui-monospace, monospace; letter-spacing:.06em; flex:1; }
+    #social-panel .social-id { display:block; font:700 1.5rem Consolas, "SFMono-Regular", ui-monospace, monospace; letter-spacing:.08em; color:#ffcfad; user-select:all; overflow-wrap:anywhere; }
     #social-panel .social-stat { display:grid; grid-template-columns:1.25em 3em minmax(0,1fr) 3ch; gap:6px; align-items:center; }
     #social-panel .social-stat svg { width:1.25em; height:1.25em; color:var(--stat); }
     html[lang="en"] #social-panel .social-stat { grid-template-columns:1.25em 5.5em minmax(0,1fr) 3ch; }
@@ -211,6 +241,27 @@
     #social-panel progress::-webkit-progress-value { background:var(--stat); }
     #social-panel progress::-moz-progress-bar { background:var(--stat); }
     #social-panel label { display:flex; gap:8px; align-items:center; min-height:44px; }
+    @media (max-width:480px) {
+      #social-panel { width:calc(100% - 16px); border-radius:18px; }
+      #social-panel header { padding:16px 16px 12px; }
+      #social-panel nav { margin:0 12px; }
+      #social-panel nav button { font-size:12px; }
+      .social-content { padding:16px; }
+      #social-panel .social-identity { gap:10px; padding:14px; }
+      #social-panel .social-identity .social-avatar { width:42px; height:48px; }
+      #social-panel .social-copy { padding:8px; font-size:13px; }
+      #social-panel .social-id { font-size:1.25rem; }
+      #social-panel .social-friend-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+      #social-panel .social-friend-row > button:last-child:not(.social-card) { max-width:7.5em; font-size:13px; padding:8px; }
+      #social-panel .social-code-card { padding:14px; gap:5px 8px; }
+    }
+    @media (max-height:500px) and (min-width:481px) {
+      #social-panel header { padding:10px 20px; }
+      #social-panel header > div { display:flex; align-items:center; gap:12px; }
+      #social-panel h2 { font-size:22px; }
+      #social-panel nav button { flex-direction:row; padding:6px 3px; }
+      .social-content { padding-top:14px; }
+    }
     @media (any-pointer: coarse) {
       body[data-keyboard-inset] :is(#social-panel,#report-dialog,#announcements-dialog)[open] {
         top: calc(var(--game-visible-top) + env(safe-area-inset-top) + 6px);
@@ -358,6 +409,21 @@
   <script>
     (() => {
       const english = {
+        "請長按或選取上方代碼複製。": "Press and hold or select the code above to copy it.",
+        "貼上朋友的 ID，就能送出好友邀請。": "Paste a friend’s ID to send them an invitation.",
+        "新舊 ID 都能使用，不分大小寫。": "Old and new IDs both work. Letter case doesn’t matter.",
+        "一起養魚，一起拿獎勵。": "Raise fish together. Earn rewards together.",
+        "我的分享碼": "My referral code",
+        "複製分享碼": "Copy code",
+        "已複製分享碼": "Referral code copied",
+        "各拿 {0} 金幣": "{0} coins each",
+        "使用朋友的分享碼": "Use a friend’s code",
+        "先查看邀請人，再確認使用。每個帳號只能使用一次。": "Check who invited you, then confirm. Each account can use one code.",
+        "貼上分享碼或邀請連結": "Paste a code or invite link",
+        "找個朋友，一起養魚吧": "Find your fishkeeping friends",
+        "代表魚 · {0}": "Featured fish · {0}",
+        "初游練習": "First Swim",
+        "新手盃": "Rookie Cup",
         "追獵": "Pursuit",
         "裂甲重咬": "Armor Breaker",
         "粗糙皮膚": "Rough Skin",
@@ -941,11 +1007,11 @@
     })();
   </script>
   <dialog id="social-panel" aria-labelledby="social-title">
-    <header><h2 id="social-title">好友</h2><button id="social-close">返回魚缸</button></header>
+    <header><div><small>MY FISH KING</small><h2 id="social-title">好友</h2></div><button id="social-close">返回魚缸</button></header>
     <nav aria-label="好友功能" hidden></nav>
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
-  <script src="./fishduel-social-d91ff2e824cb5cd4.js"></script>
+  <script src="./fishduel-social-74d3f5da4f9bb1df.js"></script>
   <script type="module" src="./fishduel-cloud-b17bcc9a71f03c18.js"></script>
 </body>
 </html>
