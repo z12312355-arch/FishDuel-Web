@@ -9,10 +9,42 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./index.apple-touch-icon.png?v=9787d17498f1ea17">
   <link rel="manifest" href="./site.webmanifest?v=9787d17498f1ea17">
   <script>
+    // Old frames can keep a software GPU busy while the browser loads the next page.
+    let unloadEvent;
+    let resumeFramesAt = 0;
+    let checkedRenderer = false;
+    function enableSoftwareReloadGuard() {
+      const gl = document.getElementById("canvas")?.getContext("webgl2");
+      const info = gl?.getExtension("WEBGL_debug_renderer_info");
+      if (!info || !/swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) return;
+
+      const resume = () => { unloadEvent = undefined; };
+      window.addEventListener("beforeunload", event => {
+        unloadEvent = event;
+        // Also recover if a navigation is stopped without an input event.
+        resumeFramesAt = performance.now() + 2000;
+      });
+      window.addEventListener("pageshow", resume);
+      window.addEventListener("pointerdown", resume, true);
+      window.addEventListener("keydown", resume, true);
+    }
+
     // Static match cards need fewer updates than the tank and battle animations.
     let lastGameFrame = -Infinity;
     window.fishDuelScheduleFrame = function schedule(run, loop) {
       loop.requestAnimationFrame(function frame(time) {
+        // The game owns the WebGL context by the first engine frame.
+        if (!checkedRenderer) {
+          checkedRenderer = true;
+          enableSoftwareReloadGuard();
+        }
+        if (unloadEvent) {
+          if (!unloadEvent.defaultPrevented && time < resumeFramesAt) {
+            loop.requestAnimationFrame(frame);
+            return;
+          }
+          unloadEvent = undefined;
+        }
         let fps = 0;
         if (window.fishDuelBattleActive) fps = window.fishDuelBattleFps === 60 ? 60 : 30;
         else if (window.fishDuelTankActive || window.fishDuelFishingActive) fps = 30;
@@ -276,7 +308,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.3.0" data-build="fishduel-f26031c2e745dc41.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.3.0" data-build="fishduel-86abf155da9d5b85.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -749,8 +781,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-f26031c2e745dc41.pck":34072188,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-f26031c2e745dc41.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-86abf155da9d5b85.pck":34176412,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-86abf155da9d5b85.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
