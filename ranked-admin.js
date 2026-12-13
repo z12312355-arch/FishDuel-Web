@@ -38,7 +38,7 @@ const matrixMessage = "全表平均以所有符合篩選的對手計算，和局
 const matchModes = {
   human: ["真人積分", "每場計雙方各一筆出場，和局計入勝率分母。"],
   bot: ["電腦新秀賽", "每場只計玩家一筆出場，電腦僅列為對手。"],
-  solo: ["單人賽", "只統計伺服器已結算且保存出賽配置的單人賽，每場計玩家一筆出場。舊場次、純離線場次缺少配置時不納入；和局按實際戰鬥結果列為和。"],
+  solo: ["單人賽", "通關戰績包含伺服器已結算的新舊單人賽。規則版本、魚種、招式與對手條件只套用於配置分析。"],
   free: ["自由挑戰", "只統計已完成的自由挑戰，包含主動挑戰方與守方各一筆出場；不含好友約戰。結果依既有對戰回報，和局計入勝率分母。"],
 };
 const usesRating = () => ["human","bot"].includes($("mode").value);
@@ -205,14 +205,23 @@ function show(report, options) {
   renderLineup();
   renderMatrix();
   $("results").hidden = report.matches === 0;
+  const record = report.solo_record;
+  if (record) {
+    $("solo-settled").textContent = number.format(record.settled);
+    $("solo-wins").textContent = number.format(record.wins);
+    $("solo-uncleared").textContent = number.format(record.uncleared);
+    $("solo-clear-rate").textContent = pct(record.settled ? record.wins / record.settled : null);
+    $("solo-coverage").textContent = record.missing_snapshots
+      ? "其中 " + number.format(record.missing_snapshots) + " 場缺少出賽配置，僅計入通關戰績。" : "";
+    $("solo-record").hidden = false;
+  }
   const notes = [
     matchModes[options.match_mode][0],
-    report.rules ? "規則 "+report.rules : "此區間無可統計版本",
-    report.matches ? "日期依台灣時間" : "沒有符合條件的已結算對戰",
+    report.rules ? "規則 "+report.rules : record ? "配置分析" : "此區間無可統計版本",
+    report.matches ? "日期依台灣時間" : record ? "沒有符合條件的出賽配置" : "沒有符合條件的已結算對戰",
   ];
   if (report.missing_winners) notes.push(number.format(report.missing_winners)+" 場歷史對戰待回填勝方");
   if (report.unversioned) notes.push(number.format(report.unversioned)+" 場缺少規則版本");
-  if (report.missing_snapshots) notes.push("所選日期內另有 "+number.format(report.missing_snapshots)+" 場已結算單人賽缺少當時配置，未納入分析");
   if (options.dimension === "training" || options.dimension === "build" || options.rival_training) notes.push("練法依出賽屬性推估");
   if (options.actor_skill && report.pool_appearances) {
     notes.push(skills[options.actor_skill]+"出場率 "+pct(report.appearances / report.pool_appearances));
@@ -237,6 +246,7 @@ async function load(event) {
   if (accessClosed) return;
   const options = filters();
   const current = ++requestId;
+  $("solo-record").hidden = true;
   $("results").hidden = true;
   if (options.from_day > options.through_day ||
       options.rating_min !== null && options.rating_max !== null && options.rating_min > options.rating_max) {
