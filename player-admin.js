@@ -1,3 +1,4 @@
+import {createPlayerTimeline} from './retention-admin.js';
 const $ = id => document.getElementById(id);
 const number = new Intl.NumberFormat("zh-TW");
 const dateFormat = new Intl.DateTimeFormat("zh-TW", {
@@ -22,6 +23,7 @@ function metric(label, value) {
 }
 
 export function createPlayerAdmin(rpc, accessLost, navigate) {
+  const timeline=createPlayerTimeline(rpc,accessLost);
   let listRequest = 0, detailRequest = 0, offset = 0, total = 0, selected = null, fishOffset = 0;
   let soloRequest = 0, soloOffset = 0, soloQuery = {result_filter:"all",event_filter:""};
   let rankedRequest = 0, rankedOffset = 0, rankedQuery = {mode_filter:"all",result_filter:"all"};
@@ -286,7 +288,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
   $("players-prev").addEventListener("click",() => { offset = Math.max(0,offset-pageSize); void load(); });
   $("players-next").addEventListener("click",() => { offset += pageSize; void load(); });
   $("back-players").addEventListener("click",() => navigate(null));
-  for (const tab of ["account","fish","solo","ranked"]) $("detail-tab-"+tab).addEventListener("click",()=>navigate(selected,tab));
+  for (const tab of ["account","fish","solo","ranked","timeline"]) $("detail-tab-"+tab).addEventListener("click",()=>navigate(selected,tab));
   $("open-solo-detail").addEventListener("click",()=>navigate(selected,"solo"));
   $("open-ranked-detail").addEventListener("click",()=>navigate(selected,"ranked"));
   $("solo-filters").addEventListener("submit",event=>{event.preventDefault();soloQuery={result_filter:$("solo-result").value,event_filter:$("solo-event").value};void loadSolo();});
@@ -296,7 +298,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
   $("refresh-ranked-history").addEventListener("click",()=>void loadRanked(rankedOffset));
   $("ranked-history-prev").addEventListener("click",()=>void loadRanked(Math.max(0,rankedOffset-20)));
   $("ranked-history-next").addEventListener("click",()=>void loadRanked(rankedOffset+20));
-  $("refresh-player-detail").addEventListener("click",() => { if (selected) { void detail(selected,fishOffset); void loadSolo(soloOffset); void loadRanked(rankedOffset); void loadNames(); } });
+  $("refresh-player-detail").addEventListener("click",() => { if (selected) { timeline.refresh(); void detail(selected,fishOffset); void loadSolo(soloOffset); void loadRanked(rankedOffset); void loadNames(); } });
   $("refresh-fish-names").addEventListener("click",() => void loadNames());
   $("refresh-solo").addEventListener("click",() => void loadSolo(soloOffset));
   $("solo-prev").addEventListener("click",() => void loadSolo(Math.max(0,soloOffset-20)));
@@ -308,13 +310,15 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
     show(id = null, nextView = "account") {
       if (!alive) return;
       if (id) {
-        view = ["account","fish","solo","ranked"].includes(nextView) ? nextView : "account";
-        for (const tab of ["account","fish","solo","ranked"]) {
+        view = ["account","fish","solo","ranked","timeline"].includes(nextView) ? nextView : "account";
+        for (const tab of ["account","fish","solo","ranked","timeline"]) {
           $("detail-panel-"+tab).hidden = tab!==view;
           $("detail-tab-"+tab).setAttribute("aria-pressed",String(tab===view));
         }
+        timeline.select(id,view==="timeline");
         if (selected !== id) void detail(id,0,true);
       } else {
+        timeline.select(null);
         ++detailRequest; ++soloRequest; ++rankedRequest; ++nameRequest; selected = null; detailReport = null; fishNames.clear();
         $("player-detail").hidden = $("detail-content").hidden = true;
         $("player-directory").hidden = false;
@@ -323,6 +327,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
       }
     },
     dispose() {
+      timeline.dispose();
       alive = false; ++listRequest; ++detailRequest; ++soloRequest; ++rankedRequest; ++nameRequest; fishNames.clear(); detailReport = null;
       $("player-rows").replaceChildren();
       for (const id of ["player-account","player-metrics","player-fish","player-matches","solo-metrics","solo-rows","solo-pending","solo-status","solo-range","fish-name-status","ranked-history-metrics","ranked-history-status","ranked-history-range","solo-account-summary","ranked-account-summary"]) $(id).replaceChildren();

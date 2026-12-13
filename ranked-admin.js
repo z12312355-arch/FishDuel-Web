@@ -1,3 +1,4 @@
+import {createRetentionAdmin} from './retention-admin.js';
 import {createPlayerAdmin} from "./player-admin.js";
 const $ = id => document.getElementById(id);
 // Keep the report's scroll area within Safari's keyboard and accessory bar.
@@ -251,11 +252,13 @@ function closeAccess(message) {
   accessClosed = true;
   ++requestId;
   playersAdmin?.dispose();
+  retentionAdmin?.dispose();
   $("workspace").hidden = true;
   $("results").hidden = true;
   notice(message);
 }
 
+let retentionAdmin;
 async function start() {
   let call;
   if (preview) {
@@ -323,6 +326,7 @@ async function start() {
   playersAdmin = createPlayerAdmin(call,closeAccess,(id,view="account")=>{
     location.hash = id ? "players?"+new URLSearchParams({player:id,view}) : "players";
   });
+  retentionAdmin=createRetentionAdmin(call,closeAccess);
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
   for (const id of ["row-page","col-page"]) $(id).addEventListener("change",renderMatrix);
@@ -358,15 +362,16 @@ async function start() {
   function route() {
     if (accessClosed) return;
     const [path,search] = location.hash.slice(1).split("?");
-    const section = ["players","analytics"].includes(path) ? path : "overview";
-    for (const key of ["overview","players","analytics"]) {
+    const section = ["players","retention","analytics"].includes(path) ? path : "overview";
+    for (const key of ["overview","players","retention","analytics"]) {
       $(key==="players" ? "player-workspace" : key+"-workspace").hidden=key!==section;
       if (key===section) $("show-"+key).setAttribute("aria-current","page"); else $("show-"+key).removeAttribute("aria-current");
     }
     if (section==="players") {
       const params=new URLSearchParams(search),id=params.get("player");
       playersAdmin.show(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null,params.get("view"));
-    } else if(section==="analytics" && !analyticsLoaded) {analyticsLoaded=true;void load();}
+    } else if(section==="retention") retentionAdmin.show();
+    else if(section==="analytics" && !analyticsLoaded) {analyticsLoaded=true;void load();}
     else if(section==="overview" && !overviewLoaded) void loadOverview();
   }
   window.addEventListener("hashchange",route);

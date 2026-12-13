@@ -19,6 +19,7 @@
       <nav class="admin-nav" aria-label="後臺功能">
         <a id="show-overview" href="#overview">總覽</a>
         <a id="show-players" href="#players">玩家管理</a>
+        <a id="show-retention" href="#retention">留存與流失</a>
         <a id="show-analytics" href="#analytics">賽事分析</a>
         <p class="nav-note">管理員唯讀查詢<br>時間均為台灣時間</p>
       </nav>
@@ -79,6 +80,7 @@
             <button id="detail-tab-fish" type="button" aria-pressed="false">魚隻</button>
             <button id="detail-tab-solo" type="button" aria-pressed="false">單機紀錄</button>
             <button id="detail-tab-ranked" type="button" aria-pressed="false">積分賽紀錄</button>
+            <button id="detail-tab-timeline" type="button" aria-pressed="false">遊玩時間軸</button>
           </nav>
           <div id="detail-content" hidden>
             <section id="detail-panel-account" aria-label="帳號概況">
@@ -112,9 +114,32 @@
                 <div class="pages"><span id="ranked-history-range" class="caption"></span><div class="pager"><button id="ranked-history-prev" class="secondary" type="button">上一頁積分賽</button><button id="ranked-history-next" class="secondary" type="button">下一頁積分賽</button></div></div>
               </div>
             </section>
+            <section id="detail-panel-timeline" aria-labelledby="timeline-title" hidden>
+              <div class="panel-heading"><div><h3 id="timeline-title">遊玩時間軸</h3><p class="caption">從最後一次遊玩的過程，找出值得追查的線索。</p></div><button id="refresh-timeline" class="secondary" type="button">重新整理時間軸</button></div>
+              <p id="timeline-state" class="notice"></p><dl id="timeline-metrics" class="metrics"></dl>
+              <form id="timeline-filter" class="filters"><label>事件類型<select id="timeline-category"><option value="all">全部事件</option><option value="game">遊玩過程</option><option value="battle">賽事</option><option value="error">操作與技術異常</option><option value="feedback">玩家主動回報</option></select></label><button class="primary" type="submit">篩選時間軸</button></form>
+              <p id="timeline-status" role="status" class="status"></p>
+              <div class="panel scroll"><table class="player-table"><caption class="sr-only">玩家遊玩事件，最新優先</caption><thead><tr><th scope="col">時間</th><th scope="col">發生的事情</th><th scope="col">畫面</th><th scope="col">資料來源</th></tr></thead><tbody id="timeline-rows"></tbody></table></div>
+              <div class="pages"><span id="timeline-range"></span><div class="pager"><button id="timeline-prev" class="secondary" type="button">上一頁時間軸</button><button id="timeline-next" class="secondary" type="button">下一頁時間軸</button></div></div>
+              <details class="data-notes"><summary>如何解讀時間軸</summary><p>前景有效時間依可見分頁、近期操作或正在播放對戰估計，不等於實際注視時間。背景或最後一筆事件不代表退出原因，網路中斷也可能造成缺漏。伺服器賽事時間是參賽登錄時間，附上的是目前結算狀態；遊戲觀測可能記錄同一場的進入與結算畫面，不能將各來源相加當成場次。</p></details>
+            </section>
             <details id="player-data-notes" class="data-notes"><summary>資料更新與魚名來源</summary><div class="panel-heading"><p id="fish-name-status" class="caption" role="status"></p><button id="refresh-fish-names" type="button" class="secondary">重新整理魚名</button></div><p>改名會隨最新雲端存檔顯示。單機紀錄使用目前名稱；積分賽保留出賽當時名稱。已不在存檔中的魚隻會標示狀態，編號只用來辨識。</p></details>
           </div>
         </section>
+      </section>
+      <section id="retention-workspace" aria-labelledby="retention-title" hidden>
+        <div class="page-heading"><div><p class="eyebrow">留存與流失</p><h2 id="retention-title">玩家停在哪裡，又有誰回來</h2><p class="caption">行為提供線索，離開原因仍需搭配玩家回饋確認。</p></div><button id="refresh-retention" class="secondary" type="button">重新整理留存</button></div>
+        <p id="retention-started" class="notice"></p>
+        <form id="retention-filters" class="filters"><label>觀測對象<select id="retention-audience"><option value="players">一般帳號</option><option value="guests">訪客（依瀏覽器）</option></select></label><label>回訪起點<select id="retention-trigger"><option value="new">新進度首次遊玩</option><option value="observed">首次觀測（含既有玩家）</option><option value="training">首次觀測育成完成</option><option value="solo">首次觀測單機參賽</option></select></label><label>起點日期範圍<select id="retention-days"><option value="30">最近 30 天</option><option value="7">最近 7 天</option><option value="90">最近 90 天</option></select></label><button class="primary" type="submit">更新留存</button></form>
+        <p id="retention-status" role="status" class="status"></p><dl id="retention-metrics" class="metrics"></dl>
+        <section class="panel"><h3>每日回訪</h3><p class="caption">D1／D7 為起點之後第 1／7 個台灣日曆日有遊玩活動。該日尚未結束時顯示等待觀察，不列入比例分母。管理員及標記的測試帳號不納入；帳號與訪客不合併。</p><div class="scroll"><table><caption class="sr-only">按首次事件日期分組的回訪人數</caption><thead><tr><th scope="col">起點日期</th><th scope="col">人數</th><th scope="col">D1</th><th scope="col">D7</th></tr></thead><tbody id="retention-cohorts"></tbody></table></div></section>
+        <section class="panel"><h3>新進度的核心流程</h3><p class="caption">所選對象與日期內開始新進度的人，各步驟已觀測到的人數。這是進度里程碑，尚未完成不等於放棄；可能有事件缺漏。</p><div id="retention-funnel" class="retention-funnel"></div></section>
+        <section class="panel"><h3>七天未活動，值得回頭看的人</h3><p class="caption">這份名單只列一般帳號。階段取目前可確認的最高進度；既有資料不保證完整。點玩家名稱查看時間軸。</p><div id="departure-stages" class="stage-links"></div>
+          <form id="departure-filter" class="filters"><label>可確認的階段<select id="departure-stage"><option value="all">全部階段</option><option value="no_play">尚無遊玩進度紀錄</option><option value="started">已有魚隻，尚無育成紀錄</option><option value="training">已開始育成</option><option value="trained">已完成育成，尚無單機參賽</option><option value="competed">已有單機參賽</option><option value="unknown">既有存檔，階段待觀測</option></select></label><button type="submit" class="primary">篩選待觀察玩家</button></form>
+          <p id="departure-status" class="status" role="status"></p><div class="scroll"><table class="player-table"><caption class="sr-only">七天未活動帳號</caption><thead><tr><th scope="col">玩家</th><th scope="col">最後活動</th><th scope="col">可確認的階段</th><th scope="col">單機紀錄</th><th scope="col">資料完整度</th></tr></thead><tbody id="departure-rows"></tbody></table></div>
+          <div class="pages"><span id="departure-range"></span><div class="pager"><button id="departure-prev" class="secondary" type="button">上一頁待觀察玩家</button><button id="departure-next" class="secondary" type="button">下一頁待觀察玩家</button></div></div>
+        </section>
+        <section class="panel"><h3>近期技術線索</h3><p class="caption">依上方觀測對象與日期範圍統計，最多顯示 20 組。搭配玩家時間軸檢查，不直接視為流失原因。</p><div class="scroll"><table><caption class="sr-only">技術異常分類</caption><thead><tr><th scope="col">異常</th><th scope="col">裝置</th><th scope="col">遊戲版本</th><th scope="col">次數／人數</th></tr></thead><tbody id="retention-errors"></tbody></table></div></section>
       </section>
       <section id="analytics-workspace" aria-labelledby="analytics-title" hidden>
         <div class="page-heading"><div><p class="eyebrow">賽事分析</p><h2 id="analytics-title">積分賽配置與勝率</h2><p class="caption">比較配置與對陣表現；個別玩家的比賽請從玩家管理查看。</p></div></div>

@@ -112,3 +112,13 @@ h3{font-size:16px;margin:0 0 12px}
   input,select,button,summary,.primary,th button,td button{min-height:44px}
   input,select{font-size:16px}
 }
+/* Retention and event history share the existing responsive table containers. */
+.retention-funnel { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:16px; }
+.funnel-step { display:grid; gap:8px; min-width:0; }
+.funnel-step progress { width:100%; accent-color:#21b5a0; }
+.stage-links { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+.stage-links button { white-space:normal; text-align:left; }
+#timeline-rows td { vertical-align:top; }
+#timeline-rows td:nth-child(2) { min-width:230px; max-width:480px; white-space:normal; overflow-wrap:anywhere; }
+.feedback-message { white-space:pre-wrap; overflow-wrap:anywhere; }
+#retention-errors td { overflow-wrap:anywhere; max-width:240px; white-space:normal; }
