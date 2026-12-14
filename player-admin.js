@@ -6,6 +6,11 @@ const dateFormat = new Intl.DateTimeFormat("zh-TW", {
 });
 const date = value => value && Number.isFinite(Date.parse(value)) ? dateFormat.format(new Date(value)) : "尚無紀錄";
 const num = value => value === null || value === undefined ? "—" : number.format(value);
+const accountKinds = {player:"一般玩家",admin:"管理員",test:"測試帳號",internal:"內部帳號"};
+const roleNames = {players:"一般玩家",admins:"管理員",tests:"測試帳號",internal:"內部帳號",all:"全部帳號"};
+function accountLabel(player) {
+  return accountKinds[player.account_kind] || (player.is_admin ? "管理員" : "一般玩家");
+}
 export const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
   cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座"};
 const soloResults = {win:"勝",loss:"敗（含和局）",entered:"已報名／未回報結果",ready:"待結算",
@@ -54,12 +59,12 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
       button.dataset.playerId = player.id;
       button.addEventListener("click",() => { returnTo = player.id; navigate(player.id,"account"); });
       name.append(button);
-      if (player.is_admin) name.append(el("span","管理員","badge"));
+      if (player.included_in_stats === false || player.is_admin) name.append(el("span",accountLabel(player)+" · 已排除統計","badge"));
       name.append(el("small",player.email || "尚無 Email"));
       name.append(el("small",player.friend_id ? "好友編號 " + player.friend_id : player.id));
       row.append(name,el("td",date(player.last_active_at)),
         el("td",num(player.fish_count)),el("td",num(player.solo_total)),el("td",date(player.solo_last_entered_at)),
-        el("td",player.save_revision === null ? "尚無存檔" : "版本 " + num(player.save_revision)));
+        el("td",player.save_revision === null ? "尚無雲端存檔" : "版本 " + num(player.save_revision)));
       $("player-rows").append(row);
     }
     $("player-list").hidden = !report.items.length;
@@ -87,7 +92,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
         return load();
       }
       loaded = true;
-      $("player-applied").textContent = [{players:"一般玩家",admins:"管理員",all:"全部帳號"}[query.role_filter],{saved:"已有存檔",unsaved:"尚無存檔",all:"全部存檔狀態"}[query.save_filter],query.search_text ? "搜尋："+query.search_text : ""].filter(Boolean).join(" · ");
+      $("player-applied").textContent = [roleNames[query.role_filter],{saved:"已有存檔",unsaved:"尚無雲端存檔",all:"全部存檔狀態"}[query.save_filter],query.search_text ? "搜尋："+query.search_text : ""].filter(Boolean).join(" · ");
       renderList(report);
     } catch (error) {
       if (alive && current === listRequest) failure(error,"player-status");
@@ -99,10 +104,11 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
     $("detail-title").textContent = p.display_name;
     $("detail-status").textContent = "唯讀資料 · 更新於 " + date(report.as_of) + "（台灣時間）";
     $("player-account").replaceChildren(...[
-      ["Email",p.email || "—"],["帳號類型",p.is_admin ? "管理員" : "一般玩家"],
+      ["Email",p.email || "—"],["帳號類型",accountLabel(p)],
       ["玩家 UUID",p.id],["好友編號",p.friend_id || "尚未建立"],
       ["註冊時間",date(p.created_at)],["最近登入",date(p.last_sign_in_at)],
-      ["最近前景回報",date(p.last_seen_at)],["雲端存檔",p.save_revision === null ? "尚無存檔" : "版本 " + num(p.save_revision)],
+      ["最近前景回報",date(p.last_seen_at)],["雲端存檔",p.save_revision === null ? "尚無雲端存檔" : "版本 " + num(p.save_revision)],
+      ["玩家統計",p.included_in_stats === false || p.is_admin ? "已排除" : "納入統計"],
     ].map(([key,value]) => metric(key,value)));
     const copy = el("button","複製","copy-id");
     copy.type = "button";

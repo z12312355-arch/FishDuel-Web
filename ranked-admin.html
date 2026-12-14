@@ -25,7 +25,7 @@
       </nav>
       <div class="admin-content">
       <section id="overview-workspace" aria-labelledby="overview-title" hidden>
-        <div class="page-heading"><div><p class="eyebrow">營運概況</p><h2 id="overview-title">先了解玩家，再深入查看</h2><p class="caption">帳號、活動與參賽分開統計，點選入口查看個別玩家。</p></div><button id="refresh-overview" class="secondary" type="button">重新整理總覽</button></div>
+        <div class="page-heading"><div><p class="eyebrow">營運概況</p><h2 id="overview-title">先了解玩家，再深入查看</h2><p class="caption">一般玩家的帳號、活動與參賽統計均排除管理員、測試帳號及已標記的內部帳號。</p></div><button id="refresh-overview" class="secondary" type="button">重新整理總覽</button></div>
         <p id="overview-status" class="status" role="status"></p>
         <dl class="metrics overview-metrics">
           <div><dt>有存檔的一般玩家</dt><dd id="overview-saved">—</dd><a href="#players">查看玩家 →</a></div>
@@ -58,11 +58,11 @@
       </section>
       <section id="player-workspace" aria-labelledby="player-title" hidden>
         <div id="player-directory">
-          <div class="page-heading"><div><p class="eyebrow">玩家管理</p><h2 id="player-title">玩家清單</h2><p class="caption">預設顯示有存檔的一般玩家。點選暱稱查看帳號、魚隻與比賽紀錄。</p></div><button id="refresh-players" class="secondary" type="button">重新整理清單</button></div>
+          <div class="page-heading"><div><p class="eyebrow">玩家管理</p><h2 id="player-title">玩家清單</h2><p class="caption">預設顯示納入統計的一般玩家，包含尚無雲端存檔的帳號。管理員、測試與內部帳號可由帳號類型切換查看。</p></div><button id="refresh-players" class="secondary" type="button">重新整理清單</button></div>
           <form id="player-filters" class="filters" role="search">
             <label class="player-search">搜尋玩家<input id="player-search" type="search" maxlength="120" placeholder="暱稱、Email、好友編號或 UUID" autocomplete="off"></label>
-            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="admins">管理員</option><option value="all">全部帳號</option></select></label>
-            <label>雲端存檔<select id="player-save"><option value="saved">已有存檔</option><option value="all">全部</option><option value="unsaved">尚無存檔</option></select></label>
+            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="admins">管理員（已排除統計）</option><option value="tests">測試帳號（已排除統計）</option><option value="internal">內部帳號（已排除統計）</option><option value="all">全部帳號</option></select></label>
+            <label>雲端存檔<select id="player-save"><option value="all">全部存檔狀態</option><option value="saved">已有存檔</option><option value="unsaved">尚無雲端存檔</option></select></label>
             <label>排序<select id="player-sort"><option value="recent">最近活動優先</option><option value="newest">最新註冊優先</option><option value="name">暱稱</option></select></label>
             <button class="primary" type="submit">搜尋</button><button id="clear-players" class="secondary" type="button">重設篩選</button>
           </form>
