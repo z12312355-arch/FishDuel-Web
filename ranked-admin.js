@@ -1,4 +1,5 @@
 import {createRetentionAdmin} from './retention-admin.js';
+import {createCompensationAdmin} from "./compensation-admin.js";
 import {createPlayerAdmin, cupNames} from "./player-admin.js";
 const $ = id => document.getElementById(id);
 // Keep the report's scroll area within Safari's keyboard and accessory bar.
@@ -11,7 +12,7 @@ function fitKeyboard() {
   if (!clipped) return;
   requestAnimationFrame(() => {
     const field = document.activeElement;
-    if (field?.matches(".filters :is(input,select)")) field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+    if (field?.matches(".filters :is(input,select), #mail-editor :is(input,textarea,select)")) field.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
   });
 }
 window.visualViewport?.addEventListener("resize", fitKeyboard);
@@ -306,12 +307,14 @@ function closeAccess(message) {
   ++requestId;
   playersAdmin?.dispose();
   retentionAdmin?.dispose();
+  compensationAdmin?.dispose();
   $("workspace").hidden = true;
   $("results").hidden = true;
   notice(message);
 }
 
 let retentionAdmin;
+let compensationAdmin;
 async function start() {
   let call;
   if (preview) {
@@ -380,6 +383,7 @@ async function start() {
     location.hash = id ? "players?"+new URLSearchParams({player:id,view}) : "players";
   });
   retentionAdmin=createRetentionAdmin(call,closeAccess);
+  compensationAdmin=createCompensationAdmin(call,closeAccess);
   $("workspace").hidden = false;
   $("filters").addEventListener("submit",load);
   syncMode();
@@ -423,15 +427,18 @@ async function start() {
   function route() {
     if (accessClosed) return;
     const [path,search] = location.hash.slice(1).split("?");
-    const section = ["players","retention","analytics"].includes(path) ? path : "overview";
-    for (const key of ["overview","players","retention","analytics"]) {
+    const sections = ["overview","players","compensation","retention","analytics"];
+    const section = sections.includes(path) ? path : "overview";
+    if (section!=="compensation") compensationAdmin.hide();
+    for (const key of sections) {
       $(key==="players" ? "player-workspace" : key+"-workspace").hidden=key!==section;
       if (key===section) $("show-"+key).setAttribute("aria-current","page"); else $("show-"+key).removeAttribute("aria-current");
     }
     if (section==="players") {
       const params=new URLSearchParams(search),id=params.get("player");
       playersAdmin.show(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null,params.get("view"));
-    } else if(section==="retention") retentionAdmin.show();
+    } else if(section==="compensation") compensationAdmin.show();
+    else if(section==="retention") retentionAdmin.show();
     else if(section==="analytics" && !analyticsLoaded) {analyticsLoaded=true;void load();}
     else if(section==="overview" && !overviewLoaded) void loadOverview();
   }
