@@ -79,10 +79,11 @@
     #message:empty { margin: 0; }
     #entry-loading { display:flex; align-items:center; gap:10px; margin:8px 0 14px; color:#c6dcd9; font-variant-numeric:tabular-nums; }
     #load-progress { flex:1; min-width:0; height:9px; accent-color:#80d7ca; }
-    button { padding: .55em .9em; border: 1px solid #304753; border-radius: 3px; background: #142a34; color: #f5f0e6; font: inherit; font-weight: 550; cursor: pointer; }
+    :root { --action-radius: 12px; }
+    button { padding: .55em .9em; border: 1px solid #39596c; border-radius: var(--action-radius); background: #193346; color: #f5f0e6; font: inherit; font-weight: 550; cursor: pointer; }
     #entry button { width: 100%; min-height: 44px; text-align: center; }
     #sign-in, #enter-game, #guest-play, #guest-import, #guest-skip, #retry, #switch-account { margin-top: 8px; }
-    #enter-game, #guest-play, #guest-import, #sign-in:not(.secondary), #social-panel .social-primary { background: #ff946f; border-color: #ffe2b3; color: #101c2b; font-weight: 700; }
+    #enter-game, #guest-play, #guest-import, #sign-in:not(.secondary), #social-panel .social-primary { background: #ff946f; border-color: #ffc39f; color: #101c2b; font-weight: 700; }
     @media (hover: hover) { button:enabled:hover { filter: brightness(1.08); } }
     button:enabled:active { filter: brightness(.90); }
     #guest-note { margin: 12px 0 0; color: #b6c6d3; font-size: .875rem; line-height: 1.5; }
@@ -126,7 +127,7 @@
     #entry-audio .volume { padding-top:10px; row-gap:0; }
     #entry-audio output { color:#8cddcf; font-variant-numeric:tabular-nums; }
     #entry-audio input[type=range] { grid-column:1 / -1; width:100%; margin:0; height:44px; }
-    #entry #entry-back { width:auto; min-width:64px; border-radius:6px; }
+    #entry #entry-back { width:auto; min-width:64px; }
     @media (min-width: 1051px) and (min-height: 601px) {
       #entry-content { display:grid; grid-template-columns:100%; align-content:safe center; padding:16px 0; }
       .menu { width:clamp(480px,28vw,520px); padding-bottom:0; }
@@ -140,7 +141,7 @@
       .entry-group { margin:0; }
       .entry-options .entry-group:nth-child(2) { grid-column:2; grid-row:1 / 3; }
     }
-    #entry #entry-language { position:absolute; top:8px; left:8px; z-index:2; display:flex; align-items:center; gap:8px; min-height:48px; padding:0 10px; border:1px solid #324d59; border-radius:4px; background:#142833; }
+    #entry #entry-language { position:absolute; top:8px; left:8px; z-index:2; display:flex; align-items:center; gap:8px; min-height:48px; padding:0 10px; border:1px solid #324d59; border-radius:var(--action-radius); background:#142833; }
     #entry-language span { color:#b6c6d3; font-size:.85rem; }
     #entry-language select { font:inherit; color:inherit; background:#142833; color-scheme:dark; border:0; min-height:46px; cursor:pointer; }
     html[lang=en] .brand { display:block; font-size:clamp(24px,6vw,40px); letter-spacing:.05em; color:#f5e8ce; }
@@ -167,8 +168,7 @@
     .report-actions { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:8px; }
     .report-action, :is(#report-dialog,#report-inbox) button, #entry #entry-report {
       min-height:44px; padding:.55em .8em; background:linear-gradient(#2b4351,#162936);
-      color:#f5f0e6; border:1px solid #526776; border-radius:3px; font-weight:650;
-      clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
+      color:#f5f0e6; border:1px solid #526776; border-radius:var(--action-radius); font-weight:650;
       overflow-wrap:anywhere;
     }
     :is(#report-dialog,#report-inbox,#entry) .report-action:focus-within,
@@ -218,7 +218,7 @@
     #social-panel header { justify-content:space-between; padding:22px 24px 16px; flex-shrink:0; }
     #social-panel header small { display:block; color:#97b4b9; font-size:10px; letter-spacing:.18em; font-weight:700; }
     #social-panel h2 { font-size:26px; letter-spacing:.06em; }
-    #social-panel button { border-radius:10px; border-color:#3a5863; background:#1a3541; transition:background .15s; }
+    #social-panel button { border-radius:var(--action-radius); border-color:#3a5863; background:#1a3541; transition:background .15s; }
     #social-panel #social-close { background:transparent; font-size:14px; }
     #social-panel svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
     #social-panel h2,#social-panel h3,#social-panel h4,#social-panel p { margin:0; overflow-wrap:anywhere; }
@@ -235,7 +235,7 @@
     #social-panel .social-friend-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; border-bottom:1px solid #29444f; padding:10px 0; }
     #social-panel .social-friend-row .social-card { min-width:0; overflow-wrap:anywhere; }
     #social-panel .social-muted { color:#a8c1c7; font-size:14px; line-height:1.6; }
-    #social-panel button.social-card { grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; border:0; background:transparent; padding:4px 0; }
+    #social-panel button.social-card { border-radius:var(--action-radius); grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px; border:0; background:transparent; padding:4px 0; }
     #social-panel button.social-card::after { content:""; width:7px; height:7px; margin-right:8px; border:solid #83a8af; border-width:2px 2px 0 0; transform:rotate(45deg); }
     #social-panel .social-friend-info { display:grid; gap:3px; min-width:0; }
     #social-panel .social-avatar { display:grid; place-items:center; width:46px; height:46px; background:#294c55; color:#bde3db; border:1px solid #466f72; border-radius:16px; font-weight:700; font-size:20px; }
@@ -308,7 +308,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.3.0" data-build="fishduel-bd28db7e9a38f743.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.3.0" data-build="fishduel-92207973ec7e293d.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -781,8 +781,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-bd28db7e9a38f743.pck":35709800,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-bd28db7e9a38f743.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-92207973ec7e293d.pck":33149224,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-92207973ec7e293d.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
