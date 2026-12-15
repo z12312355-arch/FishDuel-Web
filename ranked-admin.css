@@ -123,7 +123,15 @@ h3{font-size:16px;margin:0 0 12px}
 .feedback-message { white-space:pre-wrap; overflow-wrap:anywhere; }
 #retention-errors td { overflow-wrap:anywhere; max-width:240px; white-space:normal; }
 
-/* Compensation uses the same palette as the game inbox. */
+/* Mail composition, preview and delivery history. */
+#compensation-workspace .page-heading { margin-bottom:8px }
+.mail-proof-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px }
+#mail-kind { border:1px solid var(--line); color:var(--accent); border-radius:8px; font-size:13px; padding:3px 9px }
+#mail-proof-action { display:block; border-radius:9px; text-align:center; margin:12px 0 0; padding:8px; color:var(--text); border:1px solid #58807e; font-weight:600; background:#193349 }
+#mail-proof-gifts:not([hidden]) + #mail-proof-action { color:var(--accent-ink); background:var(--accent); border-color:var(--accent) }
+.mail-form h3 .caption { margin:0; font-weight:400 }
+#mail-history .panel-heading { align-items:center; padding:12px; gap:8px; flex-wrap:wrap }
+#mail-history .panel-heading button { flex:none }
 #compensation-workspace { line-height:1.55; overflow-wrap:anywhere }
 .mail-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:18px; align-items:start; min-width:0; padding:0; border:0; margin:0 }
 .mail-grid .panel,#mail-check { padding:clamp(14px,2vw,24px) }
@@ -171,7 +179,7 @@ h3{font-size:16px;margin:0 0 12px}
 #mail-ack { flex:none; width:20px; height:20px; min-height:0; accent-color:var(--accent) }
 .mail-actions { display:flex; flex-wrap:wrap; justify-content:end; gap:10px; margin-top:18px }
 #mail-history { padding:4px 8px }
-#mail-history-status { padding:0 12px 10px }
+#mail-history-status { margin:0 }
 #mail-batches details { border-top:1px solid var(--line); padding:8px 12px }
 #mail-batches summary { list-style:none; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto; align-items:center; gap:10px }
 #mail-batches summary::-webkit-details-marker { display:none }

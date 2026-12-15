@@ -428,7 +428,7 @@ async function start() {
     if (accessClosed) return;
     const [path,search] = location.hash.slice(1).split("?");
     const sections = ["overview","players","compensation","retention","analytics"];
-    const section = sections.includes(path) ? path : "overview";
+    const section = path==="mail" ? "compensation" : sections.includes(path) ? path : "overview";
     if (section!=="compensation") compensationAdmin.hide();
     for (const key of sections) {
       $(key==="players" ? "player-workspace" : key+"-workspace").hidden=key!==section;
@@ -437,7 +437,7 @@ async function start() {
     if (section==="players") {
       const params=new URLSearchParams(search),id=params.get("player");
       playersAdmin.show(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || "") ? id : null,params.get("view"));
-    } else if(section==="compensation") compensationAdmin.show();
+    } else if(section==="compensation") compensationAdmin.show(new URLSearchParams(search).get("view")==="history");
     else if(section==="retention") retentionAdmin.show();
     else if(section==="analytics" && !analyticsLoaded) {analyticsLoaded=true;void load();}
     else if(section==="overview" && !overviewLoaded) void loadOverview();

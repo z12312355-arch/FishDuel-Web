@@ -19,7 +19,7 @@
       <nav class="admin-nav" aria-label="後臺功能">
         <a id="show-overview" href="#overview">總覽</a>
         <a id="show-players" href="#players">玩家管理</a>
-        <a id="show-compensation" href="#compensation">補償發放</a>
+        <a id="show-compensation" href="#mail">信箱管理</a>
         <a id="show-retention" href="#retention">留存與流失</a>
         <a id="show-analytics" href="#analytics">賽事分析</a>
         <p class="nav-note">管理員專用<br>時間均為台灣時間</p>
@@ -27,16 +27,17 @@
       <div class="admin-content">
       <section id="compensation-workspace" aria-labelledby="mail-heading" hidden>
         <div class="page-heading">
-          <div><p class="eyebrow">玩家信箱</p><h2 id="mail-heading">補償發放</h2>
-            <p class="caption">信件寄到魚缸右上角的信箱，玩家領取後才會入帳。</p>
-          </div>
-          <button id="mail-log-link" class="secondary" type="button">查看發放紀錄 ↓</button>
+          <h2 id="mail-heading">信箱管理</h2>
+        </div>
+        <div class="detail-tabs" role="group" aria-label="信箱功能">
+          <button id="mail-compose-link" aria-controls="mail-editor" aria-pressed="true" type="button">寄送信件</button>
+          <button id="mail-log-link" aria-controls="mail-history" aria-pressed="false" type="button">寄送紀錄</button>
         </div>
         <form id="mail-editor" autocomplete="off">
           <fieldset id="mail-fields" class="mail-grid">
             <div class="panel mail-form">
               <h3><span class="mail-step">1</span>選擇收件人</h3>
-              <label>發放對象
+              <label>收件範圍
                 <select id="mail-scope">
                   <option value="selected">指定玩家</option>
                   <option value="all">全體一般玩家</option>
@@ -60,13 +61,14 @@
               <p id="mail-scope-hint" class="caption"></p>
               <p class="caption">自動排除訪客、管理員、測試及內部帳號。</p>
               <h3><span class="mail-step">2</span>編寫信件</h3>
-              <label>標題<input id="mail-title" required maxlength="100" placeholder="例如「育成評價更新禮」"></label>
-              <label>內文<textarea id="mail-body" required maxlength="1500" rows="3" placeholder="告訴玩家發放原因和獎勵用法"></textarea></label>
-              <h3><span class="mail-step">3</span>設定每人獎勵</h3>
+              <label>標題<input id="mail-title" required maxlength="100" placeholder="例如「魚王決定賽更新通知」"></label>
+              <label>內文<textarea id="mail-body" required maxlength="1500" rows="3" placeholder="填寫要告訴玩家的內容"></textarea></label>
+              <h3><span class="mail-step">3</span>附件<span class="caption">選填</span></h3>
+              <p class="caption">填寫每位玩家可領取的數量。全部留白或填 0 即為純通知。</p>
               <div class="mail-amounts">
-                <label>金幣<input id="mail-coins" type="number" value="0" min="0" max="2147483647" step="1" inputmode="numeric" required></label>
-                <label>重練券<input id="mail-retrain" type="number" value="0" min="0" max="2147483647" step="1" inputmode="numeric" required></label>
-                <label>必殺技自選券<input id="mail-ultimate" type="number" value="0" min="0" max="2147483647" step="1" inputmode="numeric" required></label>
+                <label>金幣<input id="mail-coins" type="number" placeholder="0" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+                <label>重練券<input id="mail-retrain" type="number" placeholder="0" min="0" max="2147483647" step="1" inputmode="numeric"></label>
+                <label>必殺技自選券<input id="mail-ultimate" type="number" placeholder="0" min="0" max="2147483647" step="1" inputmode="numeric"></label>
               </div>
               <details id="mail-advanced"><summary>設定批次名稱（選填）</summary>
                 <label>批次名稱<input id="mail-batch" maxlength="100" placeholder="留白會依日期和標題產生"></label>
@@ -74,24 +76,24 @@
               </details>
             </div>
             <aside class="panel mail-proof">
-              <h3>玩家收到的信</h3>
+              <h3 class="mail-proof-heading">玩家信箱預覽<span id="mail-kind"></span></h3>
               <article class="mail-card">
                 <h4><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 8 9-8M3 18l6-7m12 7-6-7"/></svg><span id="mail-proof-title"></span></h4>
                 <p id="mail-proof-body"></p>
-                <div id="mail-proof-gifts"></div>
+                <div id="mail-proof-gifts" hidden></div>
+                <span id="mail-proof-action"></span>
               </article>
               <p class="caption" id="mail-batch-name"></p>
-              <button type="submit" class="primary" id="mail-preview">預覽名單與總量</button>
-              <p class="caption">預覽後還需確認才會寄出。</p>
+              <button type="submit" class="primary" id="mail-preview">預覽寄送內容</button>
+              <p class="caption">核對收件名單與信件內容後，還需確認才會寄出。</p>
               <p class="mail-notice" id="mail-status" role="status"></p>
             </aside>
           </fieldset>
         </form>
-        <section class="panel" id="mail-history" aria-labelledby="mail-history-heading">
-          <div class="panel-heading"><h2 id="mail-history-heading" tabindex="-1">發放紀錄</h2>
+        <section class="panel" id="mail-history" aria-labelledby="mail-log-link" hidden>
+          <div class="panel-heading"><p id="mail-history-status" class="caption" role="status"></p>
             <button type="button" class="secondary" id="mail-refresh">重新整理</button>
           </div>
-          <p id="mail-history-status" class="caption" role="status"></p>
           <div id="mail-batches"></div>
           <div class="pages" id="mail-pages" hidden>
             <button class="secondary" type="button" id="mail-prev">上一頁</button>
@@ -100,12 +102,12 @@
           </div>
         </section>
         <dialog id="mail-check" aria-labelledby="mail-check-heading">
-          <h2 id="mail-check-heading">確認發放</h2>
+          <h2 id="mail-check-heading">確認寄送</h2>
           <p id="mail-check-target"></p>
           <div id="mail-check-summary"></div>
           <details id="mail-sample"><summary id="mail-sample-heading"></summary><div id="mail-names"></div></details>
           <p class="caption" id="mail-check-batch"></p>
-          <label class="mail-ack"><input type="checkbox" id="mail-ack"><span>我已核對名單與獎勵，知道寄出後無法撤回。</span></label>
+          <label class="mail-ack"><input type="checkbox" id="mail-ack"><span>我已核對收件名單和信件內容，知道寄出後無法撤回。</span></label>
           <p id="mail-result" class="mail-notice" role="status"></p>
           <div class="mail-actions">
             <button type="button" class="secondary" id="mail-cancel" autofocus>返回編輯</button>

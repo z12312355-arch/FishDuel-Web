@@ -7,13 +7,13 @@ const scopes = {
 };
 const hints = {
   selected:"搜尋後可逐一加入多位玩家。",
-  all:"包含尚未建立雲端存檔的一般帳號。進入魚缸後即可領取。",
+  all:"包含尚未建立雲端存檔的一般帳號。進入魚缸後即可查看信件。",
   trained:"限有雲端存檔且有完成育成、參賽或使用育成道具紀錄的玩家。",
   before:"舊存檔以最早可核對的遊玩時間估算，缺少早期紀錄的玩家可能未列入。",
 };
 const errors = {
-  mail_duplicate:"這個批次已寄過。請查看發放紀錄，若是另一批請更換批次名稱。",
-  mail_invalid:"請核對收件人、信件、截止時間與獎勵，截止時間不能晚於現在。",
+  mail_duplicate:"這個批次已寄過。請查看寄送紀錄，若是另一批請更換批次名稱。",
+  mail_invalid:"請核對收件人、信件、截止時間與附件，截止時間不能晚於現在。",
   mail_expired:"預覽已失效，請返回編輯並重新預覽。",
   mail_selection_changed:"收件名單有變動，尚未寄出。請重新選擇並預覽。",
 };
@@ -28,7 +28,7 @@ function person(p) {
 }
 function group(scope, cutoff) {
   if (scope==="before") return taipei(cutoff)+" 前已有存檔";
-  return scopes[scope] || "歷史發放";
+  return scopes[scope] || "歷史寄送";
 }
 const gifts = [["coins","金幣"],["retrain","重練券"],["ultimates","必殺技自選券"]];
 function rewards(data, multiplier=1) {
@@ -58,13 +58,17 @@ export function createCompensationAdmin(rpc, closeAccess) {
     field("status").classList.toggle("success",success);
     field("status").textContent=message;
   }
+  function quantity(key) {
+    const input=field(key);
+    return input.value==="" ? 0 : input.valueAsNumber;
+  }
   function values() {
     const title=field("title").value.trim();
     return {
       campaign:field("batch").value.trim() || localDay()+" "+title.slice(0,88),
       title, body:field("body").value.trim(),
-      credit:field("coins").valueAsNumber, tickets:field("retrain").valueAsNumber,
-      choices:field("ultimate").valueAsNumber, scope:field("scope").value,
+      credit:quantity("coins"), tickets:quantity("retrain"),
+      choices:quantity("ultimate"), scope:field("scope").value,
       selected_ids:field("scope").value==="selected" ? [...chosen.keys()] : [],
       before_time:field("scope").value==="before" && field("cutoff").value ?
         field("cutoff").value+"+08:00" : null,
@@ -75,8 +79,10 @@ export function createCompensationAdmin(rpc, closeAccess) {
     field("proof-title").textContent=v.title || "信件標題";
     field("proof-body").textContent=v.body || "填寫後可在這裡看到信件內容。";
     const rows=rewards({coins:v.credit,retrain:v.tickets,ultimates:v.choices});
-    field("proof-gifts").replaceChildren(...(rows.length ?
-      rows.map(([key,text])=>node("div",text,"mail-gift "+key)) : [node("span","尚未設定獎勵","caption")]));
+    field("kind").textContent=rows.length ? "附獎勵" : "純通知";
+    field("proof-action").textContent=rows.length ? "領取獎勵" : "標為已讀";
+    field("proof-gifts").hidden=!rows.length;
+    field("proof-gifts").replaceChildren(...rows.map(([key,text])=>node("div",text,"mail-gift "+key)));
     field("batch-name").textContent="批次名稱　"+(v.title || field("batch").value.trim() ? v.campaign : "依日期與標題自動產生");
   }
   function clearResults() {
@@ -141,9 +147,14 @@ export function createCompensationAdmin(rpc, closeAccess) {
   function renderCheck(data) {
     const summary=field("check-summary");
     field("check-target").textContent=group(data.scope,data.cutoff)+" · "+number(data.count)+" 位";
-    summary.replaceChildren(node("strong",data.title),node("p",data.body,"mail-content"),
-      node("p","每人　"+rewards(data).map(row=>row[1]).join("、"),"caption"),
-      node("p","合計　"+rewards(data,data.count).map(row=>row[1]).join("、")));
+    const rows=rewards(data);
+    summary.replaceChildren(node("strong",data.title),node("p",data.body,"mail-content"));
+    if(rows.length) {
+      summary.append(node("p","每人　"+rows.map(row=>row[1]).join("、"),"caption"),
+        node("p","合計　"+rewards(data,data.count).map(row=>row[1]).join("、")));
+    } else {
+      summary.append(node("p","純通知，不含附件。玩家可標為已讀。","caption"));
+    }
     if(data.scope==="before" && data.legacy) summary.append(node("p","含 "+data.legacy+" 位依舊存檔紀錄估算的玩家。","caption"));
     field("sample").open=data.count<=5;
     field("sample-heading").textContent=data.count>data.sample.length ? "收件名單（前 "+data.sample.length+" 位）" : "收件名單";
@@ -167,14 +178,13 @@ export function createCompensationAdmin(rpc, closeAccess) {
     const v=values();
     if (v.scope==="selected" && !chosen.size) return notice("請先搜尋並加入至少一位玩家。");
     if (!v.title || !v.body) return notice("請填寫標題和內文。");
-    if (!(v.credit || v.tickets || v.choices)) return notice("請至少設定一種獎勵，數量需大於零。");
     const current=++previewRequest;
     field("fields").disabled=true;
     notice("正在核對收件名單…");
     try {
       const data=await rpc("fishduel_admin_mail_preview",v);
       if (!alive || !visible || current!==previewRequest) return;
-      if (!data.count) return notice("沒有符合條件的收件人，請調整發放對象。");
+      if (!data.count) return notice("沒有符合條件的收件人，請調整收件範圍。");
       notice();
       draft=data;
       renderCheck(data);
@@ -198,17 +208,17 @@ export function createCompensationAdmin(rpc, closeAccess) {
       clearResults();
       selection();
       proof();
-      notice((sent.replayed ? "已確認先前寄送成功，沒有重複寄出。" : "已寄出 "+number(sent.count)+" 封補償信。")+"批次　"+sent.batch,true);
+      notice((sent.replayed ? "已確認先前寄送成功，沒有重複寄出。" : "已寄出 "+number(sent.count)+" 封信。")+"批次　"+sent.batch,true);
       void history(0);
     } catch (error) {
       if (!alive) return;
       const known=Object.hasOwn(errors,error?.message);
-      fail(error,"result","尚未確認寄送結果。可重試同一批次，或返回查看發放紀錄。");
+      fail(error,"result","尚未確認寄送結果。可重試同一批次，或返回查看寄送紀錄。");
       if (!known && alive) {
         field("confirm").disabled=false;
         field("confirm").textContent="重試同一批次";
       }
-      if (!dialog.open) notice("請查看發放紀錄確認批次「"+approved.batch+"」的寄送結果。");
+      if (!dialog.open) notice("請查看寄送紀錄確認批次「"+approved.batch+"」的寄送結果。");
     } finally {
       sending=false;
       field("cancel").disabled=false;
@@ -218,17 +228,20 @@ export function createCompensationAdmin(rpc, closeAccess) {
 
   function logRow(item) {
     const details=node("details"), summary=node("summary"), heading=node("div");
-    heading.append(node("strong",item.title),node("small",taipei(item.sent_at)+" · "+group(item.audience,item.cutoff)));
+    const rows=rewards(item);
+    const gift=rows.length>0;
+    const count=gift ? item.claimed : item.read_count;
+    heading.append(node("strong",item.title),node("small",(gift ? "附獎勵" : "純通知")+" · "+taipei(item.sent_at)+" · "+group(item.audience,item.cutoff)));
     const counts=node("div",undefined,"mail-counts");
-    for (const value of ["寄出 "+number(item.recipients),"已領 "+number(item.claimed),"未領 "+number(item.recipients-item.claimed)]) counts.append(node("span",value));
+    for (const value of ["寄出 "+number(item.recipients),(gift ? "已領 " : "已讀 ")+number(count),(gift ? "未領 " : "未讀 ")+number(item.recipients-count)]) counts.append(node("span",value));
     summary.append(heading,counts);
-    details.append(summary,node("p","批次　"+item.batch,"caption"),node("p",item.body,"mail-content"),
-      node("p","獎勵總量　"+rewards(item).map(row=>row[1]).join("、"),"caption"));
+    details.append(summary,node("p","批次　"+item.batch,"caption"),node("p",item.body,"mail-content"));
+    if(gift) details.append(node("p","附件總量　"+rows.map(row=>row[1]).join("、"),"caption"));
     return details;
   }
   async function history(start) {
     const current=++historyRequest;
-    field("history-status").textContent="正在讀取發放紀錄…";
+    field("history-status").textContent="正在讀取寄送紀錄…";
     field("refresh").disabled=true;
     field("pages").hidden=true;
     try {
@@ -236,7 +249,7 @@ export function createCompensationAdmin(rpc, closeAccess) {
       if (!alive || current!==historyRequest) return;
       offset=start;
       field("batches").replaceChildren(...data.items.map(logRow));
-      field("history-status").textContent=data.total ? "共 "+number(data.total)+" 批，展開可查看信件與獎勵總量。" : "目前沒有發放紀錄。";
+      field("history-status").textContent=data.total ? "共 "+number(data.total)+" 批，展開可查看信件內容與附件。" : "目前沒有寄送紀錄。";
       field("pages").hidden=data.total<=10;
       field("prev").disabled=start===0;
       field("next").disabled=start+10>=data.total;
@@ -261,7 +274,8 @@ export function createCompensationAdmin(rpc, closeAccess) {
   field("prev").addEventListener("click",()=>history(Math.max(0,offset-10)));
   field("next").addEventListener("click",()=>history(offset+10));
   field("refresh").addEventListener("click",()=>history(0));
-  field("log-link").addEventListener("click",()=>field("history-heading").focus());
+  field("log-link").addEventListener("click",()=>{location.hash="mail?view=history";});
+  field("compose-link").addEventListener("click",()=>{location.hash="mail";});
   function hide() {
     visible=false;
     ++previewRequest;
@@ -270,7 +284,16 @@ export function createCompensationAdmin(rpc, closeAccess) {
     clearResults();
   }
   return {
-    show() { visible=true; selection(); proof(); void history(0); },
+    show(log=false) {
+      if (log) hide();
+      visible=!log;
+      field("compose-link").setAttribute("aria-pressed",String(!log));
+      field("log-link").setAttribute("aria-pressed",String(log));
+      field("history").hidden=!log;
+      form.hidden=log;
+      if(log) void history(0);
+      else {selection(); proof();}
+    },
     hide,
     dispose() {
       alive=false;
