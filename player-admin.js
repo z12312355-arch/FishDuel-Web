@@ -131,7 +131,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
         el("p","照護記錄時間 " + date(fish.measured_at),"caption"));
       const current = fishNames.get(fish.fish_id);
       if (current) {
-        card.append(el("p",({common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚"}[current.species] || current.species || "魚種未提供") + " · " +
+        card.append(el("p",({common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚",swordfish:"劍魚"}[current.species] || current.species || "魚種未提供") + " · " +
           (current.complete ? "育成完成" : "育成中") + (Number.isInteger(current.turns) ? `（${current.turns} / ${current.max_turns} 回合）` : "")));
         if (Array.isArray(current.attributes)) card.append(el("p",["力量","耐久","機動","必殺"].map((label,i)=>label+" "+num(Math.round(current.attributes[i]*100))).join(" · ")));
         if (current.skills) card.append(el("p","出場招式："+(current.skills.join("、") || "尚未選定")));
