@@ -12,7 +12,8 @@ function accountLabel(player) {
   return accountKinds[player.account_kind] || (player.is_admin ? "管理員" : "一般玩家");
 }
 export const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
-  cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座"};
+  cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座",
+  swordfish_cup_e:"飛梭盃",swordfish_cup_d:"迎浪盃",swordfish_cup_c:"迴鋒盃",swordfish_cup_b:"聚潮盃",swordfish_cup_a:"鏡刃盃",swordfish_cup_s:"穿海盃"};
 const soloResults = {win:"勝",loss:"敗（含和局）",entered:"已報名／未回報結果",ready:"待結算",
   abandoned:"已中斷",invalid:"驗證失敗",unknown:"狀態待確認"};
 function el(tag, text, className) {
