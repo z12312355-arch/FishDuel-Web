@@ -24,7 +24,9 @@ async function build() {
     if (!currentNames.valid || currentNames.fish[0]?.name !== "改名後的小浪🐟") throw new Error("Fish-name fixture failed.");
     const kingFixture = JSON.parse(await fs.readFile(path.join(__dirname,"king_draw_fixture.json"),"utf8"));
     const king = await calculate(kingFixture,{binary});
-    if (!king.valid || king.coins !== 300 || !king.draw || JSON.stringify(king.proof) !== "[1,2,5,7,1,5,1]") throw new Error("Fish King Cup referee fixture failed.");
+    if (!king.valid || king.coins !== 25 || !king.draw || JSON.stringify(king.proof) !== "[0,3,4,7]") throw new Error("Fish King Cup quarterfinal fixture failed.");
+    const champion = await calculate({...kingFixture,seed:73496},{binary});
+    if (!champion.valid || champion.coins !== 300 || !champion.draw || JSON.stringify(champion.proof) !== "[1,2,5,7,1,5,5]") throw new Error("Fish King Cup champion fixture failed.");
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
   const assets = JSON.parse(await fs.readFile(path.join(__dirname,"site-files.json"),"utf8"));
   await fs.mkdir("public",{recursive:true});
