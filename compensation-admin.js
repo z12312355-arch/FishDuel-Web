@@ -1,3 +1,4 @@
+import {friendCode} from "./player-admin.js";
 const field = id => document.getElementById("mail-" + id);
 const number = n => n.toLocaleString("zh-TW");
 const taipei = value => new Date(value).toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hour12:false});
@@ -24,7 +25,7 @@ function node(tag, text, cls) {
   return el;
 }
 function person(p) {
-  return (p.display_name || p.name || "未命名玩家") + " · " + (p.friend_id || p.id.slice(0,8));
+  return (p.display_name || p.name || "未命名玩家") + " · " + (friendCode(p.friend_id) || "UUID " + p.id.slice(0,8));
 }
 function group(scope, cutoff) {
   if (scope==="before") return taipei(cutoff)+" 前已有存檔";
