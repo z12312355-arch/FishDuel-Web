@@ -29,6 +29,17 @@ async function build() {
     if (!finalist.valid || finalist.coins !== 180 || !finalist.draw || JSON.stringify(finalist.proof) !== "[0,2,5,7,0,5,0]") throw new Error("Fish King Cup finalist fixture failed.");
     const champion = await calculate({...kingFixture,seed:73500},{binary});
     if (!champion.valid || champion.coins !== 300 || !champion.draw || JSON.stringify(champion.proof) !== "[1,3,4,7,3,4,3]") throw new Error("Fish King Cup champion fixture failed.");
+    if (process.env.VERCEL_ENV === "production" || process.env.FISHDUEL_PRIVATE_PACK) {
+      if (!process.env.FISHDUEL_PRIVATE_PACK || !process.env.SUPABASE_ANON_KEY) throw Error("Missing content configuration");
+      const pack = path.join(__dirname,"referee-v060.pck");
+      await require("./release_pack.cjs")(pack);
+      const next=path.join(dir,"godot-next");
+      await fs.copyFile(binary,next);
+      await fs.copyFile(pack,next+".pck");
+      const check = await calculate({...kingFixture,seed:73496},{binary:next});
+      if(!check.valid || check.coins!==80 || !check.draw || JSON.stringify(check.proof)!=="[0,2,5,6,0]") throw Error("Next referee check failed");
+      console.log("Both settlement runtimes passed.");
+    }
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
   const assets = JSON.parse(await fs.readFile(path.join(__dirname,"site-files.json"),"utf8"));
   await fs.mkdir("public",{recursive:true});

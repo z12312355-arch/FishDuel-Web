@@ -18,7 +18,20 @@ async function getRuntime() {
     const adminBinary = path.join(folder,"godot-admin");
     await fs.copyFile(binary,adminBinary);
     await fs.copyFile(path.join(assets,"admin-decoder.pck"),adminBinary+".pck");
-    return {binary,adminBinary};
+    let next;
+    async function loadNext() {
+      const target=path.join(folder,"godot-next");
+      await fs.copyFile(binary,target);
+      try { await fs.copyFile(path.join(assets,"referee-v060.pck"),target+".pck"); }
+      catch (error) {
+        if (error.code!=="ENOENT") throw error;
+        await require("./release_pack.cjs")(target+".pck");
+      }
+      return target;
+    }
+    const nextBinary=process.env.FISHDUEL_PRIVATE_PACK
+      ? () => next ??= loadNext().catch(error=>{next=undefined;throw error}) : null;
+    return {binary,adminBinary,nextBinary};
   })().catch(error => { runtime = null; throw error; });
   return runtime;
 }
@@ -35,8 +48,12 @@ module.exports = async function settle(req,res) {
     const {nonce,time,job} = JSON.parse(body);
     if (!Number.isSafeInteger(time) || Math.abs(Date.now()-time)>60000 || !["cup","inspect","pond_cast","fish_item","rank_verify","rank_context","rank_ancestry","rank_battle","breed_parent","breed_child","admin_fish_names","king_draw","event_cup","event_identity"].includes(job.action)) return res.status(403).end();
     const engine = await getRuntime();
-    const result = await calculate(job,job.action === "admin_fish_names"
-      ? {binary:engine.adminBinary} : engine);
+    let binary = engine.binary;
+    if (job.action === "admin_fish_names") binary = engine.adminBinary;
+    else if (engine.nextBinary && await require("./game-content.cjs").currentVersion() === "0.6.0") {
+      binary = await engine.nextBinary();
+    }
+    const result = await calculate(job,{binary});
     const reply = JSON.stringify({nonce,result});
     res.setHeader("x-care-signature",await sign(secret,"result",reply));
     return res.status(200).send(reply);
