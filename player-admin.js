@@ -23,9 +23,38 @@ const roleNames = {players:"一般玩家",admins:"管理員",tests:"測試帳號
 function accountLabel(player) {
   return accountKinds[player.account_kind] || (player.is_admin ? "管理員" : "一般玩家");
 }
-export const cupNames = {intro_1:"初潮盃",intro_2:"溪流盃",intro_3:"白浪盃",cup_e:"新手盃",cup_d:"力鬥盃",
-  cup_c:"疾流盃",cup_b:"磐石盃",cup_a:"迴影盃",cup_s:"至尊盃",cup_final:"深淵王座",
-  swordfish_cup_e:"飛梭盃",swordfish_cup_d:"迎浪盃",swordfish_cup_c:"迴鋒盃",swordfish_cup_b:"聚潮盃",swordfish_cup_a:"鏡刃盃",swordfish_cup_s:"穿海盃"};
+// CompetitionEvents.journey order. A cup's recommended grade is independent of its entrant.
+const cups = new Map();
+["初潮盃","溪流盃","白浪盃"].forEach((name,i) => cups.set("intro_"+(i+1),{name,road:"金魚",grade:"E"}));
+for (const [prefix,road,names] of [
+  ["","金魚",["新手盃","力鬥盃","疾流盃","磐石盃","迴影盃","至尊盃"]],
+  ["shark_","鯊魚",["逐浪盃","連牙盃","伏擊盃","棘鱗盃","裂甲盃","巨顎盃"]],
+  ["sunfish_","翻車魚",["回潮盃","守礁盃","蓄潮盃","重浪盃","弦月盃","覆海盃"]],
+  ["swordfish_","劍魚",["飛梭盃","迎浪盃","迴鋒盃","聚潮盃","鏡刃盃","穿海盃"]],
+]) {
+  names.forEach((name,i) => {
+    const grade = "EDCBAS"[i];
+    cups.set(prefix+"cup_"+grade.toLowerCase(),{name,road,grade});
+  });
+  if (!prefix) cups.set("cup_final",{name:"深淵王座",road,grade:"S"});
+}
+export function cupIds(events, includeAll=false) {
+  const available = new Set(events);
+  const known = [...cups.keys()].filter(id=>includeAll || available.has(id));
+  return known.concat([...available].filter(id=>!cups.has(id)));
+}
+export function cupLabel(id) {
+  const cup = cups.get(id);
+  if (cup) return cup.name+"（"+cup.road+" · 建議評價 "+cup.grade+"）";
+  return id && id!=="other" ? "未收錄盃賽（"+id+"）" : "其他賽事";
+}
+export function cupCell(id, tag="td") {
+  const cup = cups.get(id);
+  if (!cup) return el(tag,cupLabel(id),"cup-unknown");
+  const cell = el(tag,cup.name,"cup-name");
+  cell.append(el("span",cup.grade,"badge cup-grade"),el("small",cup.road+"挑戰"));
+  return cell;
+}
 const soloResults = {win:"勝",loss:"敗（含和局）",entered:"已報名／未回報結果",ready:"待結算",
   abandoned:"已中斷",invalid:"驗證失敗",unknown:"狀態待確認"};
 function el(tag, text, className) {
@@ -41,7 +70,7 @@ function metric(label, value) {
 }
 
 export function createPlayerAdmin(rpc, accessLost, navigate) {
-  const timeline=createPlayerTimeline(rpc,accessLost);
+  const timeline=createPlayerTimeline(rpc,accessLost,cupLabel);
   let listRequest = 0, detailRequest = 0, offset = 0, total = 0, selected = null, fishOffset = 0;
   let soloRequest = 0, soloOffset = 0, soloQuery = {result_filter:"all",event_filter:""};
   let rankedRequest = 0, rankedOffset = 0, rankedQuery = {mode_filter:"all",result_filter:"all"};
@@ -208,7 +237,7 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
       const s = report.summary;
       if (start && start >= report.total) return loadSolo(Math.max(0,Math.ceil(report.total/report.limit)-1)*report.limit);
       $("solo-account-summary").textContent = `${num(s.total)} 次 · ${num(s.wins)} 勝 / ${num(s.losses)} 敗`;
-      $("solo-event").replaceChildren(new Option("全部盃賽",""),...report.events.map(event=>new Option(cupNames[event] || event,event)));
+      $("solo-event").replaceChildren(new Option("全部盃賽",""),...cupIds(report.events).map(id=>new Option(cupLabel(id),id)));
       $("solo-event").value = soloQuery.event_filter;
       $("solo-metrics").replaceChildren(...[
         ["單機參賽次數",num(s.total)],["最後參賽時間",s.last_entered_at ? date(s.last_entered_at) : "尚無參賽紀錄"],
@@ -218,8 +247,10 @@ export function createPlayerAdmin(rpc, accessLost, navigate) {
         .map(key => soloResults[key] + " " + num(s[key])).join(" · ");
       for (const attempt of report.items) {
         const row = el("tr"), fish = el("td");
-        fish.append(fishName(attempt.fish_id),el("small","魚隻編號 " + attempt.fish_id));
-        row.append(el("td",date(attempt.entered_at)),el("td",cupNames[attempt.event] || attempt.event),fish,
+        fish.append(fishName(attempt.fish_id),attempt.fish_grade
+          ? el("span",attempt.fish_grade,"badge cup-grade") : el("span","評價未記錄","badge missing-grade"),
+          el("small","魚隻編號 " + attempt.fish_id));
+        row.append(el("td",date(attempt.entered_at)),cupCell(attempt.event),fish,
           el("td",soloResults[attempt.result] || soloResults.unknown));
         $("solo-rows").append(row);
       }

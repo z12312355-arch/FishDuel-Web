@@ -9,7 +9,6 @@ const names={session_start:'開始遊玩工作階段',game_loading:'開始載入
 const screens={entry:'入口',title:'封面',tank:'魚缸',roster:'我的魚',training:'育成',competition:'比賽',battle:'對戰',pier:'碼頭',breeding:'配對',friends:'玩家對戰',settings:'設定',guide:'指南',unknown:'未辨識畫面'};
 const errors={load_failed:'遊戲載入失敗',save_failed:'存檔或同步失敗',save_conflict:'雲端存檔版本衝突',login_failed:'登入失敗',care_failed:'照護服務失敗',match_failed:'賽事服務失敗',runtime_error:'執行錯誤',unhandled_error:'未處理的非同步錯誤'};
 const results={win:'勝',loss:'敗（含和局）',draw:'和',pending:'尚未結算',entered:'已報名',ready:'待結算',abandoned:'已中斷',invalid:'驗證失敗',unknown:'待確認'};
-const cups={intro_1:'初潮盃',intro_2:'溪流盃',intro_3:'白浪盃',cup_e:'新手盃',cup_d:'力鬥盃',cup_c:'疾流盃',cup_b:'磐石盃',cup_a:'迴影盃',cup_s:'至尊盃',cup_final:'深淵王座',other:'其他賽事'};
 function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 function metric(label,value){const d=el('div');d.append(el('dt',label),el('dd',value));return d;}
 function rate(n,d){return d?`${(100*n/d).toFixed(1)}%（${nf.format(n)} / ${nf.format(d)}）`:'等待完整觀察期';}
@@ -123,7 +122,7 @@ export function createRetentionAdmin(rpc,accessLost){
  };
 }
 
-export function createPlayerTimeline(rpc,accessLost){
+export function createPlayerTimeline(rpc,accessLost,cupLabel){
  let alive=true,request=0,selected=null,offset=0,category='all',loaded=false;
  function clear(){for(const id of ['timeline-rows','timeline-metrics','timeline-status','timeline-range','timeline-state'])$(id).replaceChildren();$('timeline-prev').disabled=$('timeline-next').disabled=true;}
  async function load(){
@@ -139,7 +138,7 @@ export function createPlayerTimeline(rpc,accessLost){
    for(const e of r.items){const row=el('tr'),content=el('td'),detail=e.detail||{};content.append(el('strong',names[e.kind]||e.kind));
     const parts=[];
     if(detail.code)parts.push(errors[detail.code]||'異常');if(detail.turn!==undefined)parts.push('第 '+detail.turn+' 回合');
-    if(detail.event)parts.push(cups[detail.event]||detail.event);if(detail.fish_id)parts.push('魚隻編號 '+detail.fish_id);
+    if(detail.event)parts.push(cupLabel(detail.event));if(detail.fish_id)parts.push('魚隻編號 '+detail.fish_id);
     if(detail.result)parts.push((e.source==='server'?'目前結算狀態：':'結果：')+(results[detail.result]||'待確認'));
     if(detail.fish_count!==undefined)parts.push('魚隻 '+detail.fish_count+' 隻');if(detail.completed_count!==undefined)parts.push('育成完成 '+detail.completed_count+' 隻');
     if(detail.load_ms!==undefined)parts.push('載入 '+(detail.load_ms/1000).toFixed(1)+' 秒');

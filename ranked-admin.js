@@ -1,6 +1,6 @@
 import {createRetentionAdmin} from './retention-admin.js';
 import {createCompensationAdmin} from "./compensation-admin.js";
-import {createPlayerAdmin, cupNames} from "./player-admin.js";
+import {createPlayerAdmin, cupCell, cupIds, cupLabel} from "./player-admin.js";
 const $ = id => document.getElementById(id);
 // Keep the report's scroll area within Safari's keyboard and accessory bar.
 function fitKeyboard() {
@@ -189,18 +189,19 @@ function renderMatrix() {
 
 function renderSoloCups(cups, selected) {
   const rows = new Map(cups.map(row => [row.event,row]));
-  const names = new Map(Object.entries(cupNames));
-  for (const id of rows.keys()) if (!names.has(id)) names.set(id,id);
-  if (selected && !names.has(selected)) names.set(selected,selected);
+  const events = new Set(rows.keys());
+  if (selected) events.add(selected);
   const options = [new Option("全部盃賽","")];
   const body = $("solo-cup-rows");
   body.replaceChildren();
-  for (const [id,name] of names) {
-    options.push(new Option(name,id));
+  for (const id of cupIds(events,true)) {
+    options.push(new Option(cupLabel(id),id));
     if (selected && selected !== id) continue;
     const {challengers=0,cleared_players=0,settled=0,wins=0,uncleared=0} = rows.get(id) || {};
     const row = body.insertRow();
-    row.append(el("th",name,{scope:"row"}));
+    const heading = cupCell(id,"th");
+    heading.scope = "row";
+    row.append(heading);
     for (const value of [challengers,cleared_players,settled,wins,uncleared]) row.insertCell().textContent = number.format(value);
     row.insertCell().textContent = pct(settled ? wins / settled : null);
   }

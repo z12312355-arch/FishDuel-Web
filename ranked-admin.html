@@ -186,12 +186,12 @@
               <details class="data-notes"><summary>魚隻資料來源</summary><p>魚名與育成資訊取最新雲端存檔；飽食度、好感度取伺服器照護紀錄。飽食度是記錄值，未扣除之後的自然消耗。</p></details>
             </section>
             <section id="detail-panel-solo" aria-labelledby="solo-title" hidden>
-              <div class="panel-heading"><div><h3 id="solo-title">單機比賽紀錄</h3><p class="caption">單機盃賽的全部參賽與結算狀態。</p></div><button id="refresh-solo" type="button" class="secondary">重新整理單機紀錄</button></div>
+              <div class="panel-heading"><div><h3 id="solo-title">單機比賽紀錄</h3><p class="caption">魚名取自目前存檔。出賽評價依當場四項能力套用現行標準，缺少資料時顯示「評價未記錄」。</p></div><button id="refresh-solo" type="button" class="secondary">重新整理單機紀錄</button></div>
               <form id="solo-filters" class="filters"><label>結果<select id="solo-result"><option value="all">全部狀態</option><option value="win">勝</option><option value="loss">敗（含和局）</option><option value="pending">尚未結算</option><option value="abandoned">已中斷</option><option value="invalid">驗證失敗</option><option value="unknown">狀態待確認</option></select></label><label>盃賽<select id="solo-event"><option value="">全部盃賽</option></select></label><button class="primary" type="submit">套用篩選</button><button id="solo-clear" class="secondary" type="button">重設</button></form>
               <p id="solo-status" class="status" role="status"></p>
               <div id="solo-content" hidden>
                 <p class="caption">全部單機參賽統計</p><dl id="solo-metrics" class="metrics"></dl><p id="solo-pending" class="caption"></p>
-                <div class="panel scroll"><table class="player-table"><caption class="sr-only">單機參賽與結算紀錄，最新參賽優先</caption><thead><tr><th scope="col">參賽時間</th><th scope="col">盃賽</th><th scope="col">出賽魚隻（目前名稱）</th><th scope="col">結果／狀態</th></tr></thead><tbody id="solo-rows"></tbody></table></div>
+                <div class="panel scroll"><table class="player-table"><caption class="sr-only">單機參賽與結算紀錄，最新參賽優先</caption><thead><tr><th scope="col">參賽時間</th><th scope="col">盃賽／建議評價</th><th scope="col">魚隻／出賽評價</th><th scope="col">結果／狀態</th></tr></thead><tbody id="solo-rows"></tbody></table></div>
                 <div class="pages"><span id="solo-range" class="caption"></span><div class="pager"><button id="solo-prev" class="secondary" type="button">上一頁單機紀錄</button><button id="solo-next" class="secondary" type="button">下一頁單機紀錄</button></div></div>
               </div>
               <details class="data-notes"><summary>單機次數與勝敗怎麼計算</summary><p>次數按伺服器登錄的參賽計算，包含尚未結算的參賽。中斷、待結算與驗證失敗不計勝敗；和局依遊戲進度規則計為敗。純離線及舊版未留紀錄的場次不列入。</p></details>
@@ -292,7 +292,7 @@
         <section class="panel" aria-labelledby="solo-cups-title">
           <div class="panel-heading"><h2 id="solo-cups-title">各盃賽通關戰績</h2></div>
           <div class="scroll"><table><caption class="sr-only">各盃賽的挑戰與通關人數、場數及通關率</caption>
-            <thead><tr><th scope="col">盃賽</th><th scope="col">挑戰人數</th><th scope="col">通關人數</th><th scope="col">已結算場次</th><th scope="col">通關場數</th><th scope="col">未通關場數</th><th scope="col">通關率</th></tr></thead>
+            <thead><tr><th scope="col">盃賽／建議評價</th><th scope="col">挑戰人數</th><th scope="col">通關人數</th><th scope="col">已結算場次</th><th scope="col">通關場數</th><th scope="col">未通關場數</th><th scope="col">通關率</th></tr></thead>
             <tbody id="solo-cup-rows"></tbody>
           </table></div>
         </section>
