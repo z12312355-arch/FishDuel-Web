@@ -209,8 +209,60 @@
       background:linear-gradient(#ffb185,#ff946f); color:#101c2b; border-color:#ffe2b3; font-weight:750;
     }
     @media (max-width:340px) { .report-actions { grid-template-columns:minmax(0,1fr); } }
-    #announcement-save { background:#ff946f; color:#101c2b; }
-    #entry-announcements { margin-top:8px; }
+    #entry-announcements { margin-top:8px; position:relative; }
+    #entry-announcements[data-unread]::after { content:""; width:11px; height:11px; border-radius:50%; position:absolute; right:10px; top:8px; background:#ff8767; box-shadow:0 0 0 2px #102532; }
+    #announcements-status:empty { display:none; }
+    #announcements-status:not(:empty) { margin:10px 0; color:#ffcb94; }
+    #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { width:min(55rem,calc(100% - 24px)); max-height:92dvh; padding:clamp(14px,2vw,24px); }
+    #announcement-editor { margin-top:14px; }
+    #announcement-editor :is(label, select, input, textarea, .notice-detail) { min-width:0; max-width:100%; }
+    #announcement-editor label { grid-template-columns:minmax(0,1fr); }
+    #announcement-editor label[hidden] { display:none; }
+    #announcement-editor label span, .notice-meta { font-size:.88rem; color:#c3d7e0; }
+    #announcement-editor :is(select,input,textarea) { border-radius:9px; min-height:42px; }
+    #announcement-editor textarea { min-height:76px; line-height:1.45; }
+    #announcement-editor :focus-visible { outline:2px solid #81dbc9; outline-offset:2px; }
+    #announcement-library { display:none; }
+    .notice-meta, .notice-actions { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    #announcement-window:not([hidden]) { display:block; margin-top:6px; font-variant-numeric:tabular-nums; }
+    .notice-timing { margin-top:10px; border-radius:12px; padding:1px 12px; background:#1b3846; }
+    #announcement-editor input[type=datetime-local] { font:inherit; text-align:left; }
+    .notice-actions { margin-top:16px; flex-wrap:wrap; }
+    #announcement-save { flex:1; background:#ff946f; color:#101c2b; }
+    #announcement-cancel { color:#ffc0aa; }
+    #announcement-editor [data-status] { font-size:.83rem; padding:4px 9px; border-radius:9px; background:#304b5b; color:#cee0eb; white-space:nowrap; }
+    #announcement-editor [data-status=published] { color:#93f2d1; background:#144c49; }
+    #announcement-editor [data-status=scheduled] { color:#ffdc96; background:#54432b; }
+    #announcement-editor [data-status=expired] { color:#ffbeac; background:#583b39; }
+    #announcement-editor [data-status=archived] { color:#b9c9cc; background:#253946; }
+    .notice-languages { display:none; }
+    @media (max-width:759px) {
+      #announcements-dialog h2 { font-size:1.1rem; }
+      #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { padding:12px; width:calc(100% - 16px); max-height:96dvh; }
+      #announcement-editor { margin-top:8px; }
+      #announcement-editor label { margin:7px 0; }
+      #announcement-editor[data-language] .notice-languages { display:flex; gap:4px; margin-top:8px; border-bottom:1px solid #39596c; }
+      #announcement-editor .notice-languages button { flex:1; padding:6px; border:0; border-bottom:2px solid transparent; background:none; border-radius:0; color:#c3d7e0; }
+      #announcement-editor .notice-languages [aria-pressed=true] { border-color:#ff946f; color:#ffbd99; }
+      #announcement-editor[data-language=zh] label:has([name=title_en],[name=body_en]),
+      #announcement-editor[data-language=en] label:has([name=title],[name=body]) { display:none; }
+      #announcement-editor .notice-actions { margin-top:10px; }
+      #announcement-editor .notice-actions button { padding-inline:10px; font-size:.93rem; }
+      .notice-timing { padding-inline:10px; margin-top:8px; }
+      .notice-meta { font-size:.8rem; }
+    }
+    @media (min-width:760px) {
+      #announcement-editor:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.15fr); gap:22px; }
+      #announcement-editor .notice-picker { display:none; }
+      #announcement-library { display:flex; flex-direction:column; gap:6px; max-height:70dvh; overflow:auto; padding:3px; }
+      #announcement-library button { text-align:start; background:transparent; border:1px solid transparent; overflow-wrap:anywhere; font-weight:500; }
+      #announcement-library button:first-child { text-align:center; color:#a6eddf; border-color:#436773; }
+      #announcement-library button[aria-current=true] { background:#214452; border-color:#76cbbc; }
+      #announcement-library button:hover { background:#203f4b; }
+      #announcement-library span { display:table; margin:0 0 6px; }
+      .notice-dates { display:flex; gap:10px; }
+      #announcement-editor .notice-dates label { flex:1; margin-top:0; }
+    }
     #social-panel { width:min(42rem,calc(100% - 24px)); max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); background:#10232f; color:#f5f0e6; border:1px solid #45616b; border-radius:22px; padding:0; box-shadow:0 24px 90px #0008; font-size:16px; line-height:1.5; }
     #social-panel[open] { display:flex; flex-direction:column; }
     #social-panel::backdrop { background:#06121bc9; backdrop-filter:blur(5px); }
@@ -308,7 +360,7 @@
   </style>
 </head>
 <body>
-  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.5.0" data-build="fishduel-f7f14ed718cb4483.pck">
+  <dialog id="report-dialog" aria-labelledby="report-title" data-version="0.5.0" data-build="fishduel-090307b1a0ed1b42.pck">
     <form id="report-form">
       <h2 id="report-title" data-report-label="回報問題"></h2>
       <p id="report-context"></p>
@@ -350,17 +402,40 @@
     <button type="button" id="announcements-retry" data-announcement-label="重試" hidden>重試</button>
     <div id="announcements-list"></div>
     <form id="announcement-editor" hidden>
-      <label><span data-announcement-label="選擇公告">選擇公告</span><select id="announcement-select"></select></label>
-      <label><span data-announcement-label="標題">標題</span><input name="title" required maxlength="100"></label>
-      <label><span data-announcement-label="內容">內容</span><textarea name="body" required maxlength="4000"></textarea></label>
-      <label><span data-announcement-label="英文標題（選填）">英文標題（選填）</span><input name="title_en" maxlength="100"></label>
-      <label><span data-announcement-label="英文內容（選填）">英文內容（選填）</span><textarea name="body_en" maxlength="4000"></textarea></label>
-      <label><span data-announcement-label="狀態">狀態</span><select name="state">
-        <option value="draft" data-announcement-label="草稿">草稿</option>
-        <option value="published" data-announcement-label="已發布">已發布</option>
-        <option value="archived" data-announcement-label="已下架">已下架</option>
-      </select></label>
-      <button type="submit" id="announcement-save" data-announcement-label="儲存公告">儲存公告</button>
+      <nav id="announcement-library" aria-label="公告"></nav>
+      <div class="notice-detail">
+        <label class="notice-picker"><span data-announcement-label="選擇公告">選擇公告</span><select id="announcement-select"></select></label>
+        <div class="notice-meta">
+          <span id="announcement-badge"></span>
+          <span data-announcement-label="台灣時間（UTC+8）">台灣時間（UTC+8）</span>
+        </div>
+        <time id="announcement-window" hidden></time>
+        <div class="notice-timing">
+          <label><span data-announcement-label="發布方式">發布方式</span><select name="state">
+            <option value="draft" data-announcement-label="存為草稿">存為草稿</option>
+            <option value="scheduled" data-announcement-label="預約發布">預約發布</option>
+            <option value="published" data-announcement-label="立即發布">立即發布</option>
+            <option value="expired" disabled hidden data-announcement-label="已到期">已到期</option>
+            <option value="archived" data-announcement-label="封存">封存</option>
+          </select></label>
+          <div class="notice-dates">
+            <label hidden><span data-announcement-label="預約發布時間">預約發布時間</span><input type="datetime-local" name="published_at" max="9999-12-31T23:59"></label>
+            <label hidden><span data-announcement-label="自動下架（選填）">自動下架（選填）</span><input type="datetime-local" name="expires_at" max="9999-12-31T23:59"></label>
+          </div>
+        </div>
+        <div class="notice-languages">
+          <button type="button" data-lang="zh">繁體中文</button>
+          <button type="button" data-lang="en">English</button>
+        </div>
+        <label><span data-announcement-label="標題">標題</span><input name="title" required maxlength="100"></label>
+        <label><span data-announcement-label="內容">內容</span><textarea name="body" required maxlength="4000"></textarea></label>
+        <label><span data-announcement-label="英文標題（選填）">英文標題（選填）</span><input name="title_en" maxlength="100"></label>
+        <label><span data-announcement-label="英文內容（選填）">英文內容（選填）</span><textarea name="body_en" maxlength="4000"></textarea></label>
+        <div class="notice-actions">
+          <button type="button" id="announcement-cancel" data-announcement-label="取消排程" hidden>取消排程</button>
+          <button type="submit" id="announcement-save" data-announcement-label="儲存公告">儲存公告</button>
+        </div>
+      </div>
     </form>
   </dialog>
   <main>
@@ -653,7 +728,26 @@
         "狀態": "Status",
         "草稿": "Draft",
         "已發布": "Published",
-        "已下架": "Archived",
+        "已封存": "Archived",
+        "已到期": "Expired",
+        "預約中": "Scheduled",
+        "封存": "Archive",
+        "台灣時間（UTC+8）": "Taiwan time (UTC+8)",
+        "發布方式": "Publication",
+        "預約發布": "Schedule",
+        "預約發布時間": "Publish at",
+        "自動下架（選填）": "Remove at (optional)",
+        "立即發布": "Publish now",
+        "保持發布": "Keep published",
+        "存為草稿": "Save as draft",
+        "取消排程": "Cancel schedule",
+        "排程已取消，公告已轉為草稿。": "Schedule canceled. Saved as draft.",
+        "請填寫未來的發布時間。": "Choose a future publication time.",
+        "下架時間須晚於發布時間及目前時間。": "Removal must be after publication and the current time.",
+        "請選擇發布方式。": "Choose a publication option.",
+        "未讀公告": "Unread announcements",
+        "排程狀態已變更，請重新載入。": "The publishing status changed. Please reload.",
+        "無法更新公告，請重試。": "Could not refresh announcements. Please retry.",
         "儲存公告": "Save announcement",
         "新增公告": "New announcement",
         "問題回報": "Problem Reports",
@@ -785,8 +879,8 @@
     })();
   </script>
   <script>
-    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-f7f14ed718cb4483.pck":36554612,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-    const pack = "fishduel-f7f14ed718cb4483.pck";
+    window.fishDuelEngineConfig = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":true,"fileSizes":{"fishduel-090307b1a0ed1b42.pck":36555572,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const pack = "fishduel-090307b1a0ed1b42.pck";
     if (pack.endsWith(".pck")) window.fishDuelEngineConfig.mainPack = pack;
   </script>
   <script>
@@ -1048,7 +1142,7 @@
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
   <script src="./fishduel-social-d7f3f1a60fc56c44.js"></script>
-  <script type="module" src="./fishduel-cloud-8cab11d21dbd9232.js"></script>
+  <script type="module" src="./fishduel-cloud-f59b9b84c820f1de.js"></script>
 </body>
 </html>
 
