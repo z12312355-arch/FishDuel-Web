@@ -23,12 +23,17 @@ async function build() {
     const currentNames = await calculate(fixture,{binary:adminBinary});
     if (!currentNames.valid || currentNames.fish[0]?.name !== "改名後的小浪🐟") throw new Error("Fish-name fixture failed.");
     const kingFixture = JSON.parse(await fs.readFile(path.join(__dirname,"king_draw_fixture.json"),"utf8"));
-    const king = await calculate(kingFixture,{binary});
-    if (!king.valid || king.coins !== 25 || !king.draw || JSON.stringify(king.proof) !== "[0,3,5,7]") throw new Error("Fish King Cup quarterfinal fixture failed.");
-    const finalist = await calculate({...kingFixture,seed:73496},{binary});
-    if (!finalist.valid || finalist.coins !== 180 || !finalist.draw || JSON.stringify(finalist.proof) !== "[0,2,5,7,0,5,0]") throw new Error("Fish King Cup finalist fixture failed.");
-    const champion = await calculate({...kingFixture,seed:73500},{binary});
-    if (!champion.valid || champion.coins !== 300 || !champion.draw || JSON.stringify(champion.proof) !== "[1,3,4,7,3,4,3]") throw new Error("Fish King Cup champion fixture failed.");
+    for (const [seed, coins, proof] of [
+      [73497, 25, [1]],
+      [73492, 180, [1, 3, 4, 7, 3, 7, 3]],
+      [73500, 300, [1, 3, 4, 7, 3, 4, 3]],
+      [73491, 300, [1, 3, 5, 6, 3, 6, 6]],
+      [73496, 80, [1, 3, 5, 7, 3, 7]],
+    ]) {
+      const draw = await calculate({...kingFixture,seed},{binary});
+      if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
+        throw new Error(`Fish King Cup fixture failed for seed ${seed}.`);
+    }
     if (process.env.VERCEL_ENV === "production" || process.env.FISHDUEL_PRIVATE_PACK) {
       if (!process.env.FISHDUEL_PRIVATE_PACK || !process.env.SUPABASE_ANON_KEY) throw Error("Missing content configuration");
       const pack = path.join(__dirname,"referee-v060.pck");
@@ -36,8 +41,16 @@ async function build() {
       const next=path.join(dir,"godot-next");
       await fs.copyFile(binary,next);
       await fs.copyFile(pack,next+".pck");
-      const check = await calculate({...kingFixture,seed:73496},{binary:next});
-      if(!check.valid || check.coins!==80 || !check.draw || JSON.stringify(check.proof)!=="[0,2,5,6,0]") throw Error("Next referee check failed");
+      for (const [seed, coins, proof] of [
+        [73500, 25, [0, 3]],
+        [73492, 180, [0, 3, 5, 7, 0, 7, 0]],
+        [73496, 300, [1, 2, 5, 6, 2, 5, 2]],
+        [73501, 80, [0, 2, 4, 6, 2, 6]],
+      ]) {
+        const draw = await calculate({...kingFixture,seed},{binary:next});
+        if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
+          throw new Error(`Fish King Cup fixture failed for seed ${seed}.`);
+      }
       console.log("Both settlement runtimes passed.");
     }
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
