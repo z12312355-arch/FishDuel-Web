@@ -28,7 +28,9 @@ async function build() {
       [73492, 180, [1, 3, 4, 7, 3, 7, 3]],
       [73500, 300, [1, 3, 4, 7, 3, 4, 3]],
       [73491, 300, [1, 3, 5, 6, 3, 6, 6]],
-      [73496, 80, [1, 3, 5, 7, 3, 7]],
+      [73496, 180, [1, 3, 5, 6, 3, 5, 3]],
+      [73494, 300, [1, 3, 4, 6, 1, 6, 6]],
+      [73504, 80, [1, 2, 5, 6, 1, 5]],
     ]) {
       const draw = await calculate({...kingFixture,seed},{binary});
       if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
@@ -42,10 +44,13 @@ async function build() {
       await fs.copyFile(binary,next);
       await fs.copyFile(pack,next+".pck");
       for (const [seed, coins, proof] of [
-        [73500, 25, [0, 3]],
+        [73500, 180, [0, 2, 4, 7, 2, 7, 7]],
         [73492, 180, [0, 3, 5, 7, 0, 7, 0]],
         [73496, 300, [1, 2, 5, 6, 2, 5, 2]],
-        [73501, 80, [0, 2, 4, 6, 2, 6]],
+        [73501, 180, [0, 2, 4, 6, 2, 4, 2]],
+        [73494, 300, [1, 3, 5, 6, 1, 6, 6]],
+        [73497, 25, [1]],
+        [73511, 80, [0, 2, 5, 6, 0, 6]],
       ]) {
         const draw = await calculate({...kingFixture,seed},{binary:next});
         if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
