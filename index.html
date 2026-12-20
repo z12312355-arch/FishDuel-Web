@@ -113,6 +113,18 @@
       .poster { width: 100%; position: sticky; top: max(0px, calc(50dvh - 12vw)); }
       .menu { padding-top: 12px; }
     }
+    #version-notice { box-sizing:border-box; width:min(24rem,calc(100% - 24px)); display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:18px; border:1px solid #549da9; color:#f2fffc; background:linear-gradient(110deg,#0c424d,#102b3f 60%); box-shadow:0 8px 24px #03152345,inset 0 1px #ffffff14; text-align:left; }
+    #version-notice:where(aside) { position:fixed; inset:calc(env(safe-area-inset-top) + clamp(58px,12vh,106px)) 0 auto; margin:0 auto; z-index:4; padding-right:4px; }
+    #version-notice::backdrop { background:#03162380; }
+    #version-notice::before { content:""; width:38px; height:38px; flex:none; border-radius:50%; background:#176066 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2384f2d7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 14-3l3 4M20 15a8.5 8.5 0 0 1-14 3l-3-4'/%3E%3C/svg%3E") center/23px no-repeat; }
+    #version-notice div { flex:1; line-height:1.35; }
+    #version-notice strong { font-size:16px; }
+    #version-notice p { margin:3px 0 0; color:#b5d6dc; font-size:13px; }
+    #version-notice button { min-height:44px; border:none; white-space:nowrap; }
+    #version-notice button:first-of-type { background:#ff9e76; color:#152534; font-size:16px; font-weight:700; padding:0 18px; border-radius:14px; box-shadow:inset 0 1px #ffffff66; }
+    #version-notice button:last-child:not(:first-of-type) { margin-left:-6px; padding:0; width:44px; color:#bad1dc; background:transparent; font-size:24px; }
+    #version-notice button:active { filter:brightness(.86); }
+    @media(max-width:360px){ #version-notice::before { display:none; } }
     [hidden] { display: none !important; }
     #entry #entry-gear { position: absolute; z-index: 3; top: 8px; right: 8px; width: 48px; height: 48px; padding: 0; font-size: 24px; }
     #entry-audio { position:absolute; z-index:2; inset:0; display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden; background:#101c2b; color-scheme:dark; accent-color:#65d2bf; }
@@ -1143,7 +1155,7 @@
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
   <script src="./fishduel-social-d7f3f1a60fc56c44.js"></script>
-  <script type="module" src="./fishduel-cloud-40b8ccb6c7738e61.js"></script>
+  <script type="module" src="./fishduel-cloud-3c7b50afda8db8cd.js"></script>
 </body>
 </html>
 
