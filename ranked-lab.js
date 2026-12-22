@@ -2,7 +2,11 @@ const $ = id => document.getElementById(id);
 const names = {common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚",swordfish:"劍魚",electric_eel:"電鰻"};
 const lanes = ["領先配置","均衡育成","替代流派","新配置"];
 const statuses = {weak:"疑似過弱",strong:"未找到克制",watch:"持續觀察",sample:"樣本不足",ok:"已找到克制"};
-const pct = n => (n*100).toFixed(1)+"%";
+// Do not round a decisive value (for example 50.049%) onto its threshold.
+const pct = n => {
+  const edge=[.4,.5,.6].some(x=>n!==x && Math.abs(n-x)<.00051);
+  return (n*100).toFixed(edge?3:1)+"%";
+};
 const num = n => n.toLocaleString("zh-TW");
 const stamp = s => new Date(s).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -128,7 +132,7 @@ function display() {
   cells[0]?.click();
   $("warnings").innerHTML=fish.map(s=>{
     const x=r.summary[s];
-    const counters=r.counters[s].map(c=>names[c.species]+" "+pct(c.rate)+(r.summary[c.species].variant!==c.variant?"（替代配置）":""));
+    const counters=r.counters[s].map(c=>names[c.species]+(modern?" #"+Number(c.variant):"")+" "+pct(c.rate)+(r.summary[c.species].variant!==c.variant?"（替代配置）":""));
     return '<div class="row"><strong>'+names[s]+'　'+pct(x.rate)+'</strong><span class="'+esc(x.status)+'">'+
       (x.below40 && x.status!=="weak"?"低於 40%，待複驗":statuses[x.status])+'</span><p>估計區間 '+pct(x.low)+'～'+pct(x.high)+'　'+num(x.games)+' 場</p><p>'+
       (counters.length?"克制者　"+counters.join("、"):"尚無符合判準的對手")+'</p></div>';
