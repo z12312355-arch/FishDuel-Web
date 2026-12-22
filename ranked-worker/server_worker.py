@@ -1,11 +1,10 @@
 """One GitHub-hosted run. Only transient files live on the runner."""
 import base64
 import datetime as dt
-import gzip
+import random
 import json
 import os
 from pathlib import Path
-import re
 import sys
 import tempfile
 import time
@@ -14,7 +13,7 @@ import urllib.request
 import zlib
 
 from cycle import sample_hour, tick
-from worker import Lab, digest, encoded, key
+from worker import Lab, encoded, key
 
 GATE = 'https://myfishking.vercel.app/api/ranked-lab'
 BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
@@ -155,9 +154,30 @@ def run(rules):
             lab.close()
 
 
+def ranked_round():
+    # Each call checks human demand before and after judging. Two games
+    # accommodate a four- or five-fish roster without double-booking.
+    window = int(time.time()) // 1800
+    for index in range(len(SCHOOLS) // 2):
+        # Leave time for player queues between consecutive matches. Do not
+        # spill into the next window if the hosted scheduler started late.
+        time.sleep(random.uniform(38, 95) if index else random.uniform(3, 16))
+        if int(time.time()) // 1800 != window:
+            break
+        state = rpc(0, 'duel')['state']
+        if state not in ('settled', 'off', 'human', 'complete', 'stale', 'busy', 'duplicate'):
+            raise RuntimeError('Unknown round state')
+        print('Ranked round:', state)
+        if state != 'settled':
+            break
+
+
 if __name__ == '__main__':
     try:
-        run(int(sys.argv[1]))
+        if sys.argv[1] == 'duel':
+            ranked_round()
+        else:
+            run(int(sys.argv[1]))
     except Exception as exc:
         # Do not print signed URLs, simulation inputs, job identities or stack locals.
         import traceback

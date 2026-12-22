@@ -46,6 +46,34 @@ async function internal(path,body) {
   return res.json();
 }
 
+// The hosted workflow asks for one game. The site, not the runner, obtains
+// the players, seed and verdict. Never accept a card or result from the job.
+async function rankedDuel() {
+  const call=(p_op,p_data={})=>internal('/rest/v1/rpc/fishduel_sparring_round',{p_op,p_data});
+  const offer=await call('begin');
+  if(offer.state!=='preview') return {state:offer.state};
+  const {ticket,job}=offer;
+  try {
+    if(job.action!=='rank_battle' || job.bot_slot!==null)throw Error('invalid match');
+    const {sign,verify}=await import('../care-runtime/care_signature.mjs');
+    const secret=process.env.CARE_REFEREE_SECRET,nonce=crypto.randomUUID();
+    const body=JSON.stringify({nonce,time:Date.now(),job});
+    const res=await fetch('https://myfishking.vercel.app/api/care-settle',{
+      method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(40000),
+      headers:{'Content-Type':'text/plain','x-care-signature':await sign(secret,'request',body)},body});
+    const raw=await res.text();
+    if(!res.ok||!await verify(secret,'result',raw,res.headers.get('x-care-signature')))
+      throw Error('invalid signature');
+    const reply=JSON.parse(raw);
+    if(reply.nonce!==nonce||reply.result?.valid!==true)throw Error('invalid verdict');
+    const saved=await call('finish',{ticket,result:reply.result});
+    return {state:saved.state};
+  } catch (err) {
+    await call('cancel',{ticket}).catch(()=>{});
+    throw err;
+  }
+}
+
 module.exports=async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   if(req.method!=='POST')return res.status(405).end();
@@ -53,6 +81,10 @@ module.exports=async function handler(req,res) {
     if (!await trustedJob(req.headers.authorization)) return res.status(403).end();
   } catch {return res.status(403).end();}
   const {rules,op,data}=req.body||{};
+  if(op==='duel' && rules===0 && data && Object.keys(data).length===0) {
+    try {return res.status(200).json(await rankedDuel());}
+    catch {return res.status(503).end();}
+  }
   if (![58,59].includes(rules)||!['state','load','commit'].includes(op)||
       !data||typeof data!=='object'||Array.isArray(data)||Buffer.byteLength(JSON.stringify(data))>2400000)
     return res.status(400).end();

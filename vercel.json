@@ -60,6 +60,10 @@
     }
   ],
   "functions": {
+    "api/ranked-lab.js": {
+      "includeFiles": "care-runtime/care_signature.mjs",
+      "maxDuration": 120
+    },
     "api/care-settle.js": {
       "includeFiles": "care-runtime/**",
       "maxDuration": 120

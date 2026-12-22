@@ -15,8 +15,35 @@ let client, locked=false, busy=false, data, report, activity;
 function options(el, list, active) {
   el.replaceChildren(...list.map(([value,label])=>new Option(label,value,false,value===active)));
 }
+function drawDuels(d) {
+  const btn=$("duel-toggle");
+  btn.textContent=d.duels?"暫停互打":"啟用互打";
+  btn.onclick=()=>{
+    if(confirm((d.duels?"暫停":"啟用")+"陪練互打？真人優先配對設定維持不變。"))
+      query("toggle",{scope:"duel",enabled:!d.duels});
+  };
+  $("duel-info").textContent="本季互打 "+num(d.totals.duel||0)+" 場　·　"+
+    (!d.enabled?"積分陪練已暫停":!d.duels?"互打已暫停":"每 "+d.round_minutes+" 分鐘一輪，真人排隊即讓位");
+  const roster=d.partners.filter(p=>p.available).map(p=>p.species);
+  const rows=d.duel_matrix||[];
+  if(!rows.length){
+    $("duel-chart").innerHTML="<p>目前尚無已結算的互打戰績。</p>";
+    return;
+  }
+  const percent=x=>pct((x.wins+x.draws/2)/x.games)+" ("+x.games+")";
+  $("duel-chart").innerHTML=table(["我方",...roster.map(s=>names[s]),"總勝率"],
+    roster.map(s=>{
+      const own=rows.filter(x=>x.actor===s);
+      const sums=own.reduce((a,b)=>({games:a.games+b.games,wins:a.wins+b.wins,draws:a.draws+b.draws}),{games:0,wins:0,draws:0});
+      return [names[s],...roster.map(t=>{
+        const x=own.find(v=>v.rival===t);
+        return !x?"—":percent(x);
+      }),sums.games?"<b>"+percent(sums)+"</b>":"—"];
+    }));
+}
 function live() {
   const d=data;
+  drawDuels(d);
   $("policy").textContent="真人優先，等候滿 "+d.delay+" 秒才加入陪練。雙方照常計分、上榜及領獎。";
   $("master").textContent=d.enabled?"暫停全部陪練":"啟用積分陪練";
   $("master").onclick=()=>toggle(!d.enabled);
@@ -38,8 +65,8 @@ function live() {
     const p=d.partners.find(x=>x.slot===Number(b.dataset.seat));
     toggle(!p.enabled,p);
   });
-  $("recent").innerHTML=d.recent.length?table(["時間","陪練選手","配置","對手","陪練結果"],d.recent.map(g=>[
-    stamp(g.at),esc(d.partners.find(x=>x.slot===g.slot)?.name),lanes[g.lane],names[g.opponent]||"其他",{win:"勝",loss:"敗",draw:"和"}[g.outcome]
+  $("recent").innerHTML=d.recent.length?table(["時間","類型","陪練選手","配置","對手","陪練結果"],d.recent.map(g=>[
+    stamp(g.at),g.duel?"陪練互打":"對戰真人",esc(d.partners.find(x=>x.slot===g.slot)?.name),lanes[g.lane],names[g.opponent]||"其他",{win:"勝",loss:"敗",draw:"和"}[g.outcome]
   ])):"<p>本季尚無已完成的陪練對戰。</p>";
 }
 function metrics() {
@@ -149,3 +176,4 @@ async function init() {
   } catch {stop("登入服務暫時無法連線。");}
 }
 init();
+
