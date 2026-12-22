@@ -1,5 +1,11 @@
 name: Ranked balance simulation
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'care-runtime/referee.pck'
+      - 'care-runtime/release_pack.cjs'
+      - 'care-runtime/care_build.cjs'
   schedule:
     - cron: '17 * * * *'
     - cron: '47 * * * *'
@@ -13,9 +19,9 @@ on:
         type: boolean
         description: Use the current four-species release for a full review
         default: false
-      second:
+      daily:
         type: boolean
-        description: Use separate training and battle seeds for the four-species replication
+        description: Run only the next due tournament, without any ranked games
         default: false
 
 permissions:
@@ -23,12 +29,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ inputs.full && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
+  group: ${{ (inputs.full || inputs.daily || github.event_name == 'push') && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
   ranked-duels:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full && !inputs.daily && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -41,9 +47,7 @@ jobs:
       - name: Request idle ranked games
         run: python3 -B -X utf8 ranked-worker/server_worker.py duel
   sample:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full
-    outputs:
-      due: ${{ steps.sample.outputs.due }}
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -72,11 +76,27 @@ jobs:
       - name: Run verified match batches
         id: sample
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ matrix.rules }}
+  plan:
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      task: ${{ steps.next.outputs.task }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranked-worker/
+      - name: Select next daily or new-release tournament
+        id: next
+        run: python3 -B -X utf8 ranked-worker/server_worker.py plan
   review:
-    needs: sample
+    needs: plan
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
-      github.ref == 'refs/heads/main' && (inputs.full || (needs.sample.result == 'success' && needs.sample.outputs.due == 'yes'))
+      github.ref == 'refs/heads/main' && (inputs.full || (needs.plan.result == 'success' && needs.plan.outputs.task != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -104,5 +124,5 @@ jobs:
           echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
       - name: Run balance review
         env:
-          SECOND_BATCH: ${{ inputs.second }}
-        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.full && inputs.four && 'review4' || 'review' }} ${{ matrix.lane }}
+          TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py "$TASK" ${{ matrix.lane }}

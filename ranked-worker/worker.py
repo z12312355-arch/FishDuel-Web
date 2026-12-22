@@ -53,6 +53,8 @@ class Lab:
    return result
  def train(self,variants):
   todo=[(i,s,v)for i,s in enumerate(self.species)for v in variants if (s,v)not in self.bank]
+  self.train_entries(todo)
+ def train_entries(self,todo):
   if not todo:return
   for n in range(0,len(todo),96):
    group=todo[n:n+96]

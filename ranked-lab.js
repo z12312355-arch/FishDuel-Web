@@ -77,11 +77,27 @@ function metrics() {
   $("metrics").innerHTML=rows.length?table(["組別","出場","勝率","普攻傷害","必殺施放","必殺命中段數","必殺傷害"],
     rows.map(x=>[esc(names[x.name]||x.name),x.games,pct(x.rate),x.attack_damage.toFixed(1),x.casts,x.hits,x.ult_damage.toFixed(1)])):"<p>此分組尚無樣本。</p>";
 }
+function challengeDetails(r,fish) {
+  const modern=r.method==="champions-v1";
+  if (!$("challenges")) return;
+  $("challenges").hidden=!modern;
+  if (!modern) return;
+  const label=xs=>xs.map(s=>names[s]).join("、")||"無";
+  $("selection").textContent="每種魚另育成 "+r.new_variants+" 套新配置，金魚含九種外型組合。保留歷屆優勝和替代養法，依本版規則重新育成。接近 40% 加測的魚有 "+label(r.focus)+"。擴大剋星搜尋的魚有 "+label(r.unresolved)+"。";
+  $("incumbents").innerHTML=table(["魚種","歷史編號","複選套數","入選","試打的替代對手","總勝率驗證場次"],
+    fish.map(s=>[names[s],r.retained[s].map(v=>"#"+Number(v)).join("、")||"—",r.finalists[s],
+      "#"+Number(r.summary[s].variant)+(r.retained[s].includes(r.summary[s].variant)?"（保留）":"（新）"),r.screened[s],num(r.summary[s].games)]));
+  $("counterchecks").innerHTML=table(["目標","挑戰者","勝率","95% 區間","場次","結果","外型",...columns],
+    fish.flatMap(s=>r.checks[s].map(c=>[names[s],names[c.species]+" #"+Number(c.variant),pct(c.rate),
+      pct(c.low)+"～"+pct(c.high),num(c.games),c.counter?"有效克制":"未達門檻",esc(c.look||"—"),...fields(c.card)])));
+}
 function display() {
   report=data.reports.find(x=>x.edition===$("edition").value)?.data;
   $("report").hidden=!report;
   if (!report) { $("sample").textContent="目前沒有這個日期以前的模擬報表。";return; }
   const r=report, fish=Object.keys(names).filter(s=>r.summary[s]);
+  const modern=r.method==="champions-v1";
+  challengeDetails(r,fish);
   const last=activity?.jobs.find(x=>x.rules===r.rules);
   $("activity").hidden=!activity;
   if (activity) {
@@ -90,12 +106,18 @@ function display() {
     $("activity").textContent=(!activity.enabled?"背景測試已暫停":delayed?"超過三小時未更新":"伺服器背景測試")+
       (last?"　最近完成 "+stamp(last.created)+"　新增 "+num(last.simulated)+" 場，沿用 "+num(last.reused)+" 場":"　等待首次執行");
   }
-  $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
+  if (modern) {
+    const stale=Date.now()-Date.parse(r.as_of)>27*3600*1000;
+    $("activity").hidden=false;
+    $("activity").className=(stale||activity?.enabled===false)?"watch":"ok";
+    $("activity").textContent=(activity?.enabled===false?"背景測試暫停":stale?"完整結果超過 27 小時未更新":"每日冠軍挑戰")+"　最近驗證 "+stamp(r.as_of);
+    $("sample").textContent=num(r.builds)+" 組候選　·　共 "+num(r.new)+" 場　·　主配置驗證 "+num(r.matches)+" 場　·　替代剋星驗證 "+num(r.verification)+" 場";
+  } else $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
     num(r.cached)+" 場　·　"+(r.reviewed?"含每週克制複驗":"每日初篩");
   $("matrix").innerHTML=table(["我方",...fish.map(s=>names[s])],fish.map(s=>[names[s],...fish.map(t=>{
     if (s===t) return "—";
     const p=r.matrix[s][t].rate;
-    return '<button class="'+(p>=.6?"win":p<.4?"loss":"")+'" data-a="'+s+'" data-b="'+t+'" aria-label="'+names[s]+" 對 "+names[t]+" "+pct(p)+'">'+pct(p)+'</button>';
+    return '<button class="'+(r.matrix[s][t].counter?"win":r.matrix[t][s].counter?"loss":"")+'" data-a="'+s+'" data-b="'+t+'" aria-label="'+names[s]+" 對 "+names[t]+" "+pct(p)+'">'+pct(p)+'</button>';
   })]));
   const cells=$("matrix").querySelectorAll("button");
   cells.forEach(b=>b.onclick=()=>{
@@ -108,7 +130,7 @@ function display() {
     const x=r.summary[s];
     const counters=r.counters[s].map(c=>names[c.species]+" "+pct(c.rate)+(r.summary[c.species].variant!==c.variant?"（替代配置）":""));
     return '<div class="row"><strong>'+names[s]+'　'+pct(x.rate)+'</strong><span class="'+esc(x.status)+'">'+
-      (x.below40 && x.status!=="weak"?"低於 40%，待複驗":statuses[x.status])+'</span><p>'+
+      (x.below40 && x.status!=="weak"?"低於 40%，待複驗":statuses[x.status])+'</span><p>估計區間 '+pct(x.low)+'～'+pct(x.high)+'　'+num(x.games)+' 場</p><p>'+
       (counters.length?"克制者　"+counters.join("、"):"尚無符合判準的對手")+'</p></div>';
   }).join("");
   $("builds").innerHTML=table(["魚種","身形與尾鰭",...columns],fish.map(s=>[names[s],esc(r.summary[s].look||"—"),...fields(r.summary[s].card)]));
@@ -176,4 +198,3 @@ async function init() {
   } catch {stop("登入服務暫時無法連線。");}
 }
 init();
-

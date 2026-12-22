@@ -110,7 +110,7 @@ class Review:
             return self.pairs[frozenset((lab.cards[a]['species'],lab.cards[b]['species']))]
         # Each main matrix pair remains together. Distribute confirmations
         # evenly because several counter picks can target the same species.
-        if lab.rules == 58:
+        if lab.rules == 58 or getattr(self, 'balanced', False):
             # Six pairs share ten workers. Keep each seed and its mirror together.
             tasks = [k for i,k in enumerate(plan) if (i // 2) % LANES == self.lane]
         else:

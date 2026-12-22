@@ -131,19 +131,31 @@ def compute(lab, state, call):
     return lab.fresh, lab.hits
 
 
+def plan():
+    # The live roster goes first. The preview is picked up by the following tick.
+    # Never download a private pack on this lightweight scheduler job.
+    for rules in (58,59):
+        state = rpc(rules, 'state', {'check_champions': True})
+        if state.get('skip'):
+            continue
+        if (state.get('edition'),state.get('engine')) != ENGINES[rules]:
+            raise ValueError('Unverified release')
+        if state.get('due'):
+            return 'review4' if rules==58 else 'review'
+    return ''
+
+
 def run(rules, lane=None):
     version, expected = ENGINES[rules]
     parallel = lane is not None
     if parallel:
         batch = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
-        state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected))
+        from champions import Tournament, METHOD
+        state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected, method=METHOD))
         if state.get('skip') or state.get('review_id') != batch:
             raise RuntimeError('Review unavailable')
     else:
-        state = rpc(rules, 'state', {'check_review': True})
-        if rules == 59 and state.get('review_due') and os.environ.get('GITHUB_OUTPUT'):
-            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
-                print('due=yes', file=output)
+        state = rpc(rules, 'state', {})
     if state.get('skip') or state.get('done'):
         print('No outstanding work for this time slot.')
         return
@@ -165,9 +177,7 @@ def run(rules, lane=None):
         lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
             if parallel:
-                from parallel_review import Review
-                replicate = rules == 58 and os.environ.get('SECOND_BATCH') == 'true'
-                Review(lab, lane, batch, rpc, checkpoint, restore, replicate).run(state['day'])
+                Tournament(lab, lane, batch, rpc, checkpoint, restore, state).run()
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
@@ -195,7 +205,10 @@ def ranked_round():
 
 if __name__ == '__main__':
     try:
-        if sys.argv[1] == 'duel':
+        if sys.argv[1] == 'plan':
+            with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
+                print('task='+plan(),file=output)
+        elif sys.argv[1] == 'duel':
             ranked_round()
         elif sys.argv[1] in ('review', 'review4'):
             run(58 if sys.argv[1] == 'review4' else 59, int(sys.argv[2]))
@@ -206,6 +219,6 @@ if __name__ == '__main__':
         import traceback
         location = traceback.extract_tb(exc.__traceback__)
         lines = [Path(f.filename).name+':'+str(f.lineno) for f in location if Path(f.filename).name in
-                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py')]
+                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py')]
         print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
         sys.exit(1)

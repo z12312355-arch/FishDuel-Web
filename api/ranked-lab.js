@@ -8,7 +8,7 @@ const project = 'https://cpxfavsrpawykhghsydo.supabase.co';
 const repo = 'z12312355-arch/FishDuel-Web';
 const workflow = repo+'/.github/workflows/ranked-lab.yml@refs/heads/main';
 let cached;
-async function trustedJob(header) {
+async function trustedJob(header, tournament=false) {
   if (typeof header!=='string'||header.length>12000||
       !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(header)) return false;
   const [h,p,s]=header.slice(7).split('.');
@@ -33,7 +33,8 @@ async function trustedJob(header) {
     identity.repository===repo && String(identity.repository_id)==='1466361770' &&
     String(identity.repository_owner_id)==='305288847' && identity.ref==='refs/heads/main' &&
     identity.workflow_ref===workflow && identity.runner_environment==='github-hosted' &&
-    ['schedule','workflow_dispatch'].includes(identity.event_name);
+    (['schedule','workflow_dispatch'].includes(identity.event_name) ||
+     (tournament && identity.event_name==='push'));
 }
 
 async function internal(path,body) {
@@ -78,7 +79,10 @@ module.exports=async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   if(req.method!=='POST')return res.status(405).end();
   try {
-    if (!await trustedJob(req.headers.authorization)) return res.status(403).end();
+    const job=req.body||{};
+    const tournament=(job.op==='state' && job.data?.check_champions===true) ||
+      (['state','load','commit'].includes(job.op) && job.data?.method==='champions-v1' && !!job.data?.review_id);
+    if (!await trustedJob(req.headers.authorization,tournament)) return res.status(403).end();
   } catch {return res.status(403).end();}
   const {rules,op,data}=req.body||{};
   if(op==='duel' && rules===0 && data && Object.keys(data).length===0) {
