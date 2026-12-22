@@ -116,7 +116,7 @@ function display() {
 }
 function render(d) {
   data=d;
-  const current=d.unlocked?"0.6.0":"0.5.5";
+  const current=d.unlocked?"0.6.0":"0.5.6";
   const selected=$("edition").value||current;
   options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+(x.edition===current?" 現行":"")]),selected);
   options($("day"),[["","最新"],...Array.from(new Set(d.history.map(x=>x.day)),day=>[day,day])],$("day").value);

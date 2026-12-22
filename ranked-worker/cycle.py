@@ -17,11 +17,11 @@ def finish(lab, kind, stamp):
                        (lab.sha, kind, stamp, clock().isoformat()))
 
 
-def reselect(lab, wide, distribute=None):
+def reselect(lab, wide, distribute=None, shift=0):
     # The opponent set is fixed across hours, keeping initial scores comparable.
     variants = sorted({v for _, v in lab.bank})
-    refs = {s: lab.build(s, 0) for s in lab.species}
-    scores = screen(lab, variants, refs, n=2)
+    refs = {s: lab.build(s, variants[0]) for s in lab.species}
+    scores = screen(lab, variants, refs, base=54010000+shift, n=2)
     pool = choose(lab, scores)
     # Re-rank finalists against other species' leaders, with new seeds. Hold
     # evaluation seeds back entirely from training and challenger selection.
@@ -33,7 +33,7 @@ def reselect(lab, wide, distribute=None):
         jobs = {}
         for v in finalists:
             jobs[v] = [key for s, other in opponents.items() if s != sp
-                       for key in paired(lab.build(sp, v), other, range(54300001, 54300001 + size))]
+                       for key in paired(lab.build(sp, v), other, range(54300001+shift, 54300001+shift+size))]
         by_species[sp] = jobs
     tasks = (k for jobs in by_species.values() for group in jobs.values() for k in group)
     records = distribute(tasks) if distribute else lab.play(tasks)

@@ -12,9 +12,11 @@ MIN_VARIANTS = 45  # covers 5 training paths x all 9 goldfish shape/tail pairs
 
 
 class Review:
-    def __init__(self, lab, lane, batch, call, encode, restore):
-        if lab.rules != 59 or len(lab.species) != 5 or lane not in range(LANES):
+    def __init__(self, lab, lane, batch, call, encode, restore, replicate=False):
+        if (lab.rules, len(lab.species)) not in ((58,4), (59,5)) or lane not in range(LANES):
             raise ValueError('Invalid review worker')
+        self.shift = 10000 if replicate else 0
+        self.first = MIN_VARIANTS if replicate else 0
         self.lab, self.lane = lab, lane
         self.call, self.encode, self.restore = call, encode, restore
         self.identity = dict(review_id=batch, engine=lab.sha, lane=lane)
@@ -23,7 +25,7 @@ class Review:
         self.started = time.monotonic()
 
     def send(self, op, phase, **data):
-        result = self.call(59, op, dict(self.identity, phase=phase, **data))
+        result = self.call(self.lab.rules, op, dict(self.identity, phase=phase, **data))
         if result.get('skip'):
             raise RuntimeError('Worker offline')
         return result
@@ -78,15 +80,19 @@ class Review:
         return rows
 
     def prepare(self):
-        self.receive(-1)
         lab = self.lab
-        base = sorted(set(range(MIN_VARIANTS)) | {v for _,v in lab.bank})
-        if not all((sp,0) in lab.bank for sp in lab.species):
+        if lab.rules == 58:
+            # Each replication starts with an independent reference and empty battle cache.
+            lab.train([self.first])
+        else:
+            self.receive(-1)
+        base = sorted(set(range(self.first, self.first + MIN_VARIANTS)) | {v for _,v in lab.bank})
+        if not all((sp,self.first) in lab.bank for sp in lab.species):
             raise ValueError('No reference cards')
         lanes = base[self.lane::LANES]
         before, stats = self.offset(), (lab.fresh,lab.hits)
         lab.train(lanes)
-        screen(lab, lanes, {sp:lab.build(sp,0) for sp in lab.species}, n=2)
+        screen(lab, lanes, {sp:lab.build(sp,self.first) for sp in lab.species}, base=54010000+self.shift, n=2)
         self.publish(0, base, before, stats)
         if set(lab.bank) != set(itertools.product(lab.species,base)):
             raise ValueError('Incomplete training')
@@ -104,8 +110,12 @@ class Review:
             return self.pairs[frozenset((lab.cards[a]['species'],lab.cards[b]['species']))]
         # Each main matrix pair remains together. Distribute confirmations
         # evenly because several counter picks can target the same species.
-        tasks = [k for i,k in enumerate(plan)
-                 if (i % LANES if phase==3 and k[2]>=54900001 else owner(k)) == self.lane]
+        if lab.rules == 58:
+            # Six pairs share ten workers. Keep each seed and its mirror together.
+            tasks = [k for i,k in enumerate(plan) if (i // 2) % LANES == self.lane]
+        else:
+            tasks = [k for i,k in enumerate(plan)
+                     if (i % LANES if phase==3 and k[2]>=54900001 else owner(k)) == self.lane]
         before, stats = self.offset(), (lab.fresh,lab.hits)
         lab.play(tasks)
         self.publish(phase, plan, before, stats)
@@ -120,8 +130,8 @@ class Review:
     def run(self, day):
         lab = self.lab
         self.prepare()
-        pool = reselect(lab, True, lambda tasks: self.assign(1,tasks))
-        report = evaluate(lab,pool,day,wide=True,distribute=self)
+        pool = reselect(lab, True, lambda tasks: self.assign(1,tasks), shift=self.shift)
+        report = evaluate(lab,pool,day,wide=True,distribute=self,shift=self.shift)
         if len(self.counts) != 4 or lab.fresh != self.counts[-1]:
             raise ValueError('Unexpected local work')
         if self.lane == 0:

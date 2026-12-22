@@ -7,7 +7,15 @@ on:
     inputs:
       full:
         type: boolean
-        description: Run a five-species review on ten workers without ranked games
+        description: Run a full review on ten workers without ranked games
+        default: false
+      four:
+        type: boolean
+        description: Use the current four-species release for a full review
+        default: false
+      second:
+        type: boolean
+        description: Use separate training and battle seeds for the four-species replication
         default: false
 
 permissions:
@@ -82,6 +90,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /ranked-worker/
+            /care-runtime/referee.pck
       - name: Verify Godot runtime
         shell: bash
         run: |
@@ -93,5 +102,7 @@ jobs:
           unzip -pq "$archive" Godot_v4.7.1-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
           chmod 700 "$RUNNER_TEMP/godot"
           echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
-      - name: Run five-species review
-        run: python3 -B -X utf8 ranked-worker/server_worker.py review ${{ matrix.lane }}
+      - name: Run balance review
+        env:
+          SECOND_BATCH: ${{ inputs.second }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.full && inputs.four && 'review4' || 'review' }} ${{ matrix.lane }}

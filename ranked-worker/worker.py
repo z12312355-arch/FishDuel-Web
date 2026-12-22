@@ -142,10 +142,10 @@ def detail(lab,bouts):
  return [dict(axis=a,name=n,games=int(g[0]),rate=round(g[1]/g[0],5),
   attack_hits=int(g[3]),attack_damage=round(g[4]/g[0],2),casts=int(g[5]),hits=int(g[6]),
   ult_damage=round(g[7]/g[0],2),skill_starts=int(g[9]),skill_hits=int(g[10]))for (a,n),g in sorted(bins.items())]
-def evaluate(lab,pool,day,wide=False,quick=False,archive=(),seed_count=None,distribute=None):
+def evaluate(lab,pool,day,wide=False,quick=False,archive=(),seed_count=None,distribute=None,shift=0):
  chosen={s:lab.build(s,pool[s][0])for s in lab.species}
  # Shift two seeds daily. Weekly checks add 48 pairs to the daily sample.
- offset=2*(dt.date.fromisoformat(day)-dt.date(2026,12,22)).days
+ offset=shift+2*(dt.date.fromisoformat(day)-dt.date(2026,12,22)).days
  seeds=range(54600001+offset,54600001+offset+(seed_count or (4 if quick else 64 if wide else 16)))
  duels=list(itertools.combinations(lab.species,2))
  def versus(a,b,raw,seedlist):
@@ -159,10 +159,10 @@ def evaluate(lab,pool,day,wide=False,quick=False,archive=(),seed_count=None,dist
   low=max(0,min(low,mid-span));high=min(1,max(high,mid+span))
   return dict(rate=round(p,5),games=len(sample)*2,low=round(low,5),high=round(high,5),counter=p>=.6 and low>.5)
  battles=list(k for s,t in duels for k in paired(chosen[s],chosen[t],seeds))
- general_jobs=[j for i in range(4)for s,t in duels for j in paired(lab.build(s,pool[s][i]),lab.build(t,pool[t][i]),range(55000001,55000003))]
+ general_jobs=[j for i in range(4)for s,t in duels for j in paired(lab.build(s,pool[s][i]),lab.build(t,pool[t][i]),range(55000001+shift,55000003+shift))]
  if wide:
   candidates=[(s,t,v)for s,t in itertools.permutations(chosen,2)for v in pool[t][1:]]
-  probes=range(54800001,54800005)
+  probes=range(54800001+shift,54800005+shift)
   search=[j for s,t,v in candidates for j in paired(lab.build(t,v),chosen[s],probes)]
   if distribute:distribute.preview(battles+general_jobs+search)
  log=lab.play(battles)
@@ -178,16 +178,16 @@ def evaluate(lab,pool,day,wide=False,quick=False,archive=(),seed_count=None,dist
   # Search two additional challengers per species on a separate held-out seed set.
   exam=lab.play(search)
   picks=sorted(candidates,key=lambda x:-rate(versus(lab.build(x[1],x[2]),chosen[x[0]],exam,probes)))
-  check=range(54900001,54900065)
+  check=range(54900001+shift,54900065+shift)
   challengers={s:[row for row in picks if row[0]==s][:2] for s in chosen}
   if distribute:
    final=[k for s in chosen for _,t,v in challengers[s] for k in paired(lab.build(t,v),chosen[s],check)]
-   extend=any(z['rate']<=.425 or z['rate']>=.60 or not counters[s] for s,z in summary.items())
+   extend=lab.rules==58 or any(z['rate']<=.425 or z['rate']>=.60 or not counters[s] for s,z in summary.items())
    if extend:
     final.extend(k for s,t in duels for k in paired(chosen[s],chosen[t],range(seeds.stop,seeds.start+256)))
    distribute.verify(final)
    # Replay the shared cache to give all opponents the same seed set and weight.
-   return evaluate(lab,pool,day,wide=True,seed_count=256 if extend else 64,archive=archive)
+   return evaluate(lab,pool,day,wide=True,seed_count=256 if extend else 64,archive=archive,shift=shift)
   for s in chosen:
    for _,t,v in challengers[s]:
     a=lab.build(t,v);b=chosen[s]

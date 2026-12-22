@@ -19,7 +19,7 @@ GATE = 'https://myfishking.vercel.app/api/ranked-lab'
 BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
 SCHOOLS = ['common_goldfish', 'shark', 'sunfish', 'swordfish', 'electric_eel']
 ENGINES = {
-    58: ('0.5.5', 'f2787499e1c30723459990b4e88d79ae49fd28e31e86aa7a0d5bd84e792fff49'),
+    58: ('0.5.6', 'ca5608e344c223c59bffdf015fd10f0f887ce375d2a98848b7e0ba0ed7850730'),
     59: ('0.6.0', '01906d2a77e4ddbfa43825e547baffec732c6abda985079ddaa1268426f51d31'),
 }
 
@@ -166,7 +166,8 @@ def run(rules, lane=None):
         try:
             if parallel:
                 from parallel_review import Review
-                Review(lab, lane, batch, rpc, checkpoint, restore).run(state['day'])
+                replicate = rules == 58 and os.environ.get('SECOND_BATCH') == 'true'
+                Review(lab, lane, batch, rpc, checkpoint, restore, replicate).run(state['day'])
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
@@ -196,8 +197,8 @@ if __name__ == '__main__':
     try:
         if sys.argv[1] == 'duel':
             ranked_round()
-        elif sys.argv[1] == 'review':
-            run(59, int(sys.argv[2]))
+        elif sys.argv[1] in ('review', 'review4'):
+            run(58 if sys.argv[1] == 'review4' else 59, int(sys.argv[2]))
         else:
             run(int(sys.argv[1]))
     except Exception as exc:
