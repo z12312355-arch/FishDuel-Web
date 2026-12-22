@@ -48,7 +48,13 @@ def restore(lab, blob):
                     or card['rules'] != lab.rules or len(data['actions']) != 12 or 'payload' in data):
                 raise ValueError('Invalid cached build')
             if (s, v) in lab.bank and lab.bank[s, v] != data:
-                raise ValueError('Build conflict')
+                old = lab.bank[s,v]
+                # Pre-lab exports omitted these two unused labels on non-goldfish.
+                # Never relax card, action, seed, or goldfish appearance equality.
+                if (s == 'common_goldfish' or
+                        (dict(shape='',fin='') | old) != (dict(shape='',fin='') | data)):
+                    raise ValueError('Build conflict')
+                data = old
             lab.bank[s, v] = data
             lab.cards[key(card)] = card
         lab.db.executemany('insert or ignore into bank values(?,?,?,?)',
