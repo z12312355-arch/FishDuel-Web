@@ -272,24 +272,6 @@ def run(rules, lane=None):
             lab.close()
 
 
-def ranked_round():
-    # Each call checks human demand before and after judging. Two games
-    # accommodate a four- or five-fish roster without double-booking.
-    window = int(time.time()) // 1800
-    for index in range(len(SCHOOLS) // 2):
-        # Leave time for player queues between consecutive matches. Do not
-        # spill into the next window if the hosted scheduler started late.
-        time.sleep(random.uniform(38, 95) if index else random.uniform(3, 16))
-        if int(time.time()) // 1800 != window:
-            break
-        state = rpc(0, 'duel')['state']
-        if state not in ('settled', 'off', 'human', 'complete', 'stale', 'busy', 'duplicate'):
-            raise RuntimeError('Unknown round state')
-        print('Ranked round:', state)
-        if state != 'settled':
-            break
-
-
 if __name__ == '__main__':
     try:
         if sys.argv[1] in ('plan','continuous'):
@@ -298,8 +280,6 @@ if __name__ == '__main__':
                 print('task='+task,file=output)
         elif sys.argv[1] == 'warm':
             warm()
-        elif sys.argv[1] == 'duel':
-            ranked_round()
         elif sys.argv[1] in ('review', 'review4'):
             run(58 if sys.argv[1] == 'review4' else 59, int(sys.argv[2]))
         else:
