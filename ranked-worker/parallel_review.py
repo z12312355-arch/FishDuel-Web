@@ -31,14 +31,15 @@ class Review:
         return result
 
     def receive(self, phase):
-        after, seen = -1, set()
+        after, seen, waits = -1, set(), 0
         deadline = time.monotonic() + 900
         while True:
             page = self.send('load', phase, after=after)
             if page.get('pending'):
                 if time.monotonic() >= deadline:
                     raise TimeoutError('Incomplete review')
-                time.sleep(6 + self.lane * .25)
+                time.sleep(min(30,6+waits*4) + self.lane * .4)
+                waits += 1
                 continue
             for seq, blob in page['rows']:
                 if seq <= after or seq in seen:

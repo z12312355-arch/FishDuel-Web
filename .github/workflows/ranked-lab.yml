@@ -23,18 +23,22 @@ on:
         type: boolean
         description: Run only the next due tournament, without any ranked games
         default: false
+      continuous:
+        type: boolean
+        description: Run one protected tournament and queue its successor, without ranked games
+        default: false
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: ${{ (inputs.full || inputs.daily || github.event_name == 'push') && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
+  group: ${{ (inputs.full || inputs.daily || inputs.continuous) && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
   ranked-duels:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full && !inputs.daily && github.event_name != 'push'
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -47,7 +51,7 @@ jobs:
       - name: Request idle ranked games
         run: python3 -B -X utf8 ranked-worker/server_worker.py duel
   sample:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && github.event_name != 'push'
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -77,7 +81,9 @@ jobs:
         id: sample
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ matrix.rules }}
   plan:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full
+    if: >-
+      github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' &&
+      !inputs.full && (inputs.daily || (inputs.continuous && vars.BALANCE_PAUSED != 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -89,14 +95,15 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /ranked-worker/
-      - name: Select next daily or new-release tournament
+      - name: Select one eligible edition
         id: next
-        run: python3 -B -X utf8 ranked-worker/server_worker.py plan
+        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }}
   review:
     needs: plan
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
-      github.ref == 'refs/heads/main' && (inputs.full || (needs.plan.result == 'success' && needs.plan.outputs.task != ''))
+      github.ref == 'refs/heads/main' && (inputs.full || (needs.plan.result == 'success' &&
+      (needs.plan.outputs.task == 'review4' || needs.plan.outputs.task == 'review')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -126,3 +133,38 @@ jobs:
         env:
           TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
         run: python3 -B -X utf8 ranked-worker/server_worker.py "$TASK" ${{ matrix.lane }}
+  successor:
+    needs: [plan, review]
+    if: >-
+      always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
+      github.ref == 'refs/heads/main' && vars.BALANCE_PAUSED != 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'push' ||
+       (inputs.continuous && !inputs.full && !inputs.daily &&
+       (needs.plan.result == 'failure' || needs.plan.outputs.task != '')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    permissions:
+      actions: write
+    steps:
+      - name: Hand off to exactly one new tournament
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          TASK: ${{ needs.plan.outputs.task }}
+          REVIEW_RESULT: ${{ needs.review.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != workflow_dispatch ]]; then
+            # A scheduled or release event only repairs a stopped chain.
+            active=$(gh api "repos/$REPO/actions/workflows/ranked-lab.yml/runs?event=workflow_dispatch&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            if [[ "$active" != 0 ]]; then exit 0; fi
+          elif [[ "$PLAN_RESULT" != success || "$REVIEW_RESULT" == failure ]]; then
+            sleep 300
+          elif [[ "$TASK" == pause ]]; then
+            sleep 120
+          elif [[ "$REVIEW_RESULT" != success ]]; then
+            exit 0
+          fi
+          gh workflow run ranked-lab.yml -R "$REPO" --ref main -f continuous=true

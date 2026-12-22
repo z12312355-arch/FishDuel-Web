@@ -24,14 +24,29 @@ ENGINES = {
 }
 
 
-def checkpoint(lab, bank_after=0, bouts_after=0):
+def checkpoint(lab, bank_after=0, bouts_after=0, compact=False):
     rows = {}
     for table, fields in (('bank', 'species,variant,build'), ('bouts', 'a,b,seed,outcome')):
         after = bank_after if table == 'bank' else bouts_after
         rows[table] = list(lab.db.execute(
             f'select {fields} from {table} where pack=? and rowid>? order by rowid',
             (lab.sha, after)))
+    if compact:
+        # A full tournament has no subsequent cache readers. Preserve every ordered
+        # winner and seed, and retain hit details for the descriptive sample.
+        names, games = {}, []
+        for a,b,seed,raw in rows.pop('bouts'):
+            x=json.loads(raw)
+            item=[names.setdefault(a,len(names)),names.setdefault(b,len(names)),seed,x['winner'],x['ticks']]
+            if 300 <= seed % 100000 < 345:
+                item.append(x['metrics'])
+            games.append(item)
+        rows.update(names=list(names), games=games)
     return base64.b64encode(zlib.compress(encoded(rows).encode(), level=6)).decode('ascii')
+
+
+def compact_checkpoint(lab, bank_after=0, bouts_after=0):
+    return checkpoint(lab,bank_after,bouts_after,compact=True)
 
 
 def restore(lab, blob):
@@ -40,6 +55,16 @@ def restore(lab, blob):
     if not decoder.eof or decoder.unused_data:
         raise ValueError('Invalid archive')
     rows = json.loads(payload)
+    if 'games' in rows:
+        names=rows['names']
+        rows['bouts']=[]
+        for i,j,seed,winner,ticks,*metrics in rows['games']:
+            if min(i,j)<0 or i==j or winner not in (-1,0,1) or ticks<=0:
+                raise ValueError('Invalid compact outcome')
+            outcome=dict(winner=winner,ticks=ticks)
+            if metrics:
+                outcome['metrics']=metrics[0]
+            rows['bouts'].append((names[i],names[j],seed,encoded(outcome)))
     with lab.db:
         for s, v, raw in rows['bank']:
             data = json.loads(raw)
@@ -74,7 +99,7 @@ def fetch(url, headers, data=None):
         return resp.read()
 
 
-def rpc(rules, op, data=None):
+def request_once(rules, op, data=None):
     # Each call obtains its own short-lived GitHub identity. The job never has
     # a database credential, and URLs and tokens are excluded from logs.
     uri = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&' + urllib.parse.urlencode({'audience': GATE})
@@ -92,6 +117,45 @@ def rpc(rules, op, data=None):
             if attempt == 2:
                 raise
             time.sleep(4 * (attempt + 1))
+
+
+def rpc(rules,op,data=None):
+    for attempt in range(9):
+        reply=request_once(rules,op,data)
+        if not reply.get('throttle'):
+            return reply
+        if attempt<8:
+            time.sleep(random.uniform(35,60))
+    raise TimeoutError('Production remains busy')
+
+
+def continuous_plan():
+    # Check the public, non-cached version RPC before scheduling compute.
+    for attempt in range(3):
+        start=time.monotonic()
+        try:
+            status=json.loads(fetch(GATE.rsplit('/',1)[0]+'/game-content',{}))
+            if status.get('version') in ('0.5.0','0.6.0') and time.monotonic()-start<2.5:
+                break
+        except (OSError, ValueError):
+            pass
+        if attempt<2:
+            time.sleep(15)
+    else:
+        return 'pause'
+    choices=[]
+    for rules in (58,59):
+        state=request_once(rules,'state',{'continuous':True})
+        if state.get('skip'):
+            continue
+        if state.get('throttle') or state.get('in_progress'):
+            return 'pause'
+        if (state.get('edition'),state.get('engine'))!=ENGINES[rules]:
+            raise ValueError('Unverified release')
+        choices.append((int(state['last_series']),rules))
+    if not choices:
+        return ''
+    return 'review4' if min(choices)[1]==58 else 'review'
 
 
 def compute(lab, state, call):
@@ -149,6 +213,8 @@ def run(rules, lane=None):
     version, expected = ENGINES[rules]
     parallel = lane is not None
     if parallel:
+        # Spread authentication and database connections over several seconds.
+        time.sleep(lane*.65)
         batch = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
         from champions import Tournament, METHOD
         state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected, method=METHOD))
@@ -177,7 +243,7 @@ def run(rules, lane=None):
         lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
             if parallel:
-                Tournament(lab, lane, batch, rpc, checkpoint, restore, state).run()
+                Tournament(lab, lane, batch, rpc, compact_checkpoint, restore, state).run()
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
@@ -205,9 +271,10 @@ def ranked_round():
 
 if __name__ == '__main__':
     try:
-        if sys.argv[1] == 'plan':
+        if sys.argv[1] in ('plan','continuous'):
+            task=continuous_plan() if sys.argv[1]=='continuous' else plan()
             with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
-                print('task='+plan(),file=output)
+                print('task='+task,file=output)
         elif sys.argv[1] == 'duel':
             ranked_round()
         elif sys.argv[1] in ('review', 'review4'):

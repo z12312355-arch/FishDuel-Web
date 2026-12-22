@@ -111,10 +111,10 @@ function display() {
       (last?"　最近完成 "+stamp(last.created)+"　新增 "+num(last.simulated)+" 場，沿用 "+num(last.reused)+" 場":"　等待首次執行");
   }
   if (modern) {
-    const stale=Date.now()-Date.parse(r.as_of)>27*3600*1000;
+    const stale=!$("day").value && Date.now()-Date.parse(r.as_of)>3*3600*1000;
     $("activity").hidden=false;
     $("activity").className=(stale||activity?.enabled===false)?"watch":"ok";
-    $("activity").textContent=(activity?.enabled===false?"背景測試暫停":stale?"完整結果超過 27 小時未更新":"每日冠軍挑戰")+"　最近驗證 "+stamp(r.as_of);
+    $("activity").textContent=(activity?.enabled===false?"背景測試暫停":stale?"完整結果超過 3 小時未更新":"連續冠軍挑戰")+"　第 "+Number(r.series)+" 輪　完成於 "+stamp(r.as_of);
     $("sample").textContent=num(r.builds)+" 組候選　·　共 "+num(r.new)+" 場　·　主配置驗證 "+num(r.matches)+" 場　·　替代剋星驗證 "+num(r.verification)+" 場";
   } else $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
     num(r.cached)+" 場　·　"+(r.reviewed?"含每週克制複驗":"每日初篩");

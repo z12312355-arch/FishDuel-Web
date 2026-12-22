@@ -43,7 +43,7 @@ def incumbents(species, history):
         others = [v for row in history[:3] for v in row.get('reserves',{}).get(s, [])]
         # Keep three prior winners, one previous veteran, and the best recent alternatives.
         ids = distinct(winners[:3]+winners[-1:]+others)[:6]
-        if any(type(v) is not int or not 0 <= v < 1000000 for v in ids):
+        if any(type(v) is not int or not 0 <= v < 450000100 for v in ids):
             raise ValueError('Invalid previous entry')
         result[s] = ids
     return result
@@ -68,7 +68,7 @@ class Tournament(Review):
         super().__init__(lab, lane, batch, call, encode, restore)
         self.identity['method'] = METHOD
         seq = state['series']
-        if type(seq) is not int or not 0 < seq < 20000 or lab.bank:
+        if type(seq) is not int or not 0 < seq <= 10000000 or lab.bank:
             raise ValueError('Invalid series or nonempty worker')
         self.seq = seq
         self.day = state['day']
