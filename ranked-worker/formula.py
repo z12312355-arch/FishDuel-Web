@@ -254,7 +254,8 @@ def prepare(lab,state,source):
                     row=archive['rows'][p['origin']]
                     c=entry['card']
                     if (any(abs(a*100-b)>.002 for a,b in zip(c['attributes'],row['stat']))
-                        or c['ultimate_id']!=row['ult'] or c['skill_ids']!=p['skills']
+                        # The referee stores these two skills in catalog order.
+                        or c['ultimate_id']!=row['ult'] or set(c['skill_ids'])!=set(p['skills'])
                         or (i==0 and (entry['shape'],entry['fin'])!=(row['shape'],row['fin']))):
                         info['unconfirmed']+=1
                         continue
