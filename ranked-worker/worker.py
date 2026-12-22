@@ -142,11 +142,11 @@ def detail(lab,bouts):
  return [dict(axis=a,name=n,games=int(g[0]),rate=round(g[1]/g[0],5),
   attack_hits=int(g[3]),attack_damage=round(g[4]/g[0],2),casts=int(g[5]),hits=int(g[6]),
   ult_damage=round(g[7]/g[0],2),skill_starts=int(g[9]),skill_hits=int(g[10]))for (a,n),g in sorted(bins.items())]
-def evaluate(lab,pool,day,wide=False,quick=False,archive=()):
+def evaluate(lab,pool,day,wide=False,quick=False,archive=(),seed_count=None,distribute=None):
  chosen={s:lab.build(s,pool[s][0])for s in lab.species}
  # Shift two seeds daily. Weekly checks add 48 pairs to the daily sample.
  offset=2*(dt.date.fromisoformat(day)-dt.date(2026,12,22)).days
- seeds=range(54600001+offset,54600001+offset+(4 if quick else 64 if wide else 16))
+ seeds=range(54600001+offset,54600001+offset+(seed_count or (4 if quick else 64 if wide else 16)))
  duels=list(itertools.combinations(lab.species,2))
  def versus(a,b,raw,seedlist):
   sample=[(score(raw[(a,b,i)],0)+score(raw[(b,a,i)],1))/2 for i in seedlist]
@@ -158,7 +158,14 @@ def evaluate(lab,pool,day,wide=False,quick=False,archive=()):
   span=1.96*math.sqrt(n*p*(1-p)+c/4)/(n+c)
   low=max(0,min(low,mid-span));high=min(1,max(high,mid+span))
   return dict(rate=round(p,5),games=len(sample)*2,low=round(low,5),high=round(high,5),counter=p>=.6 and low>.5)
- log=lab.play(k for s,t in duels for k in paired(chosen[s],chosen[t],seeds))
+ battles=list(k for s,t in duels for k in paired(chosen[s],chosen[t],seeds))
+ general_jobs=[j for i in range(4)for s,t in duels for j in paired(lab.build(s,pool[s][i]),lab.build(t,pool[t][i]),range(55000001,55000003))]
+ if wide:
+  candidates=[(s,t,v)for s,t in itertools.permutations(chosen,2)for v in pool[t][1:]]
+  probes=range(54800001,54800005)
+  search=[j for s,t,v in candidates for j in paired(lab.build(t,v),chosen[s],probes)]
+  if distribute:distribute.preview(battles+general_jobs+search)
+ log=lab.play(battles)
  matrix={};summary={};counters={}
  for s,a in chosen.items():
   sets={t:versus(a,b,log,seeds)for t,b in chosen.items() if s!=t}
@@ -169,16 +176,23 @@ def evaluate(lab,pool,day,wide=False,quick=False,archive=()):
   counters[s]=[dict(species=t,variant=pool[t][0],**matrix[t][s])for t in chosen if t!=s and matrix[t][s]['counter']]
  if wide:
   # Search two additional challengers per species on a separate held-out seed set.
-  candidates=[(s,t,v)for s,t in itertools.permutations(chosen,2)for v in pool[t][1:]]
-  probes=range(54800001,54800005)
-  exam=lab.play(j for s,t,v in candidates for j in paired(lab.build(t,v),chosen[s],probes))
+  exam=lab.play(search)
   picks=sorted(candidates,key=lambda x:-rate(versus(lab.build(x[1],x[2]),chosen[x[0]],exam,probes)))
+  check=range(54900001,54900065)
+  challengers={s:[row for row in picks if row[0]==s][:2] for s in chosen}
+  if distribute:
+   final=[k for s in chosen for _,t,v in challengers[s] for k in paired(lab.build(t,v),chosen[s],check)]
+   extend=any(z['rate']<=.425 or z['rate']>=.60 or not counters[s] for s,z in summary.items())
+   if extend:
+    final.extend(k for s,t in duels for k in paired(chosen[s],chosen[t],range(seeds.stop,seeds.start+256)))
+   distribute.verify(final)
+   # Replay the shared cache to give all opponents the same seed set and weight.
+   return evaluate(lab,pool,day,wide=True,seed_count=256 if extend else 64,archive=archive)
   for s in chosen:
-   for _,t,v in [row for row in picks if row[0]==s][:2]:
-    check=range(54900001,54900065)
+   for _,t,v in challengers[s]:
     a=lab.build(t,v);b=chosen[s]
     val=stats(versus(a,b,lab.play(paired(a,b,check)),check))
-    if val['counter']:counters[s].append(dict(species=t,variant=v,**val))
+    if val['counter']:counters[s].append(dict(species=t,variant=v,card=lab.bank[t,v]['card'],**val))
  for s,z in summary.items():
   del z['counter']
   z['status']=('sample' if len(seeds)<16 else 'weak' if z['rate']<.4 and z['high']<.4 else
@@ -191,7 +205,7 @@ def evaluate(lab,pool,day,wide=False,quick=False,archive=()):
  # Separate the general training panel from the fixed-strongest matrix.
  general=dict(archive)
  if not general:
-  general=lab.play(j for i in range(4)for s,t in duels for j in paired(lab.build(s,pool[s][i]),lab.build(t,pool[t][i]),range(55000001,55000003)))
+  general=lab.play(general_jobs)
  return dict(ed=lab.edition,rules=lab.rules,engine=lab.sha,as_of=clock().isoformat(),day=day,
    builds=len(lab.bank),pool=pool,summary=summary,matrix=matrix,counters=counters,metrics=detail(lab,general),
    reviewed=wide,samples=len(general),matches=len(log),
@@ -207,4 +221,3 @@ def snapshot(lab,pool,report):
  with lab.db:
   lab.db.execute('insert or replace into results values(?,?,?)',(lab.sha,report['day'],encoded(report)))
  return envelope
-

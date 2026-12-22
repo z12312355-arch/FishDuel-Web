@@ -107,7 +107,7 @@ def compute(lab, state, call):
     offsets = [lab.db.execute(f'select coalesce(max(rowid),0) from {table}').fetchone()[0]
                for table in ('bank', 'bouts')]
     if state['daily']:
-        packet = tick(lab, now)
+        packet = tick(lab, now, weekly=lab.rules != 59)
         packet['report']['source'] = 'runner'
         packet['report']['as_of'] = dt.datetime.now(dt.timezone.utc).isoformat()
     else:
@@ -125,9 +125,19 @@ def compute(lab, state, call):
     return lab.fresh, lab.hits
 
 
-def run(rules):
+def run(rules, lane=None):
     version, expected = ENGINES[rules]
-    state = rpc(rules, 'state')
+    parallel = lane is not None
+    if parallel:
+        batch = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
+        state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected))
+        if state.get('skip') or state.get('review_id') != batch:
+            raise RuntimeError('Review unavailable')
+    else:
+        state = rpc(rules, 'state', {'check_review': True})
+        if rules == 59 and state.get('review_due') and os.environ.get('GITHUB_OUTPUT'):
+            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as output:
+                print('due=yes', file=output)
     if state.get('skip') or state.get('done'):
         print('No outstanding work for this time slot.')
         return
@@ -146,8 +156,12 @@ def run(rules):
         cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22',
                    packs={version: dict(path=str(pack), rules=rules, sha=expected,
                                         species=SCHOOLS[:4 if rules == 58 else 5])})
-        lab = Lab(cfg, version, workers=2)
+        lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
+            if parallel:
+                from parallel_review import Review
+                Review(lab, lane, batch, rpc, checkpoint, restore).run(state['day'])
+                return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
         finally:
@@ -176,12 +190,15 @@ if __name__ == '__main__':
     try:
         if sys.argv[1] == 'duel':
             ranked_round()
+        elif sys.argv[1] == 'review':
+            run(59, int(sys.argv[2]))
         else:
             run(int(sys.argv[1]))
     except Exception as exc:
         # Do not print signed URLs, simulation inputs, job identities or stack locals.
         import traceback
         location = traceback.extract_tb(exc.__traceback__)
-        lines = [str(f.lineno) for f in location if Path(f.filename).name == 'server_worker.py']
+        lines = [Path(f.filename).name+':'+str(f.lineno) for f in location if Path(f.filename).name in
+                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py')]
         print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
         sys.exit(1)

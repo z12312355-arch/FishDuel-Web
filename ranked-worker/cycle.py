@@ -1,6 +1,5 @@
 """Server and isolated test runs share selection, seed hold-outs and hourly accounting."""
 import datetime as dt
-import itertools
 import json
 
 from worker import choose, clock, evaluate, load, screen, paired, snapshot
@@ -18,7 +17,7 @@ def finish(lab, kind, stamp):
                        (lab.sha, kind, stamp, clock().isoformat()))
 
 
-def reselect(lab, wide):
+def reselect(lab, wide, distribute=None):
     # The opponent set is fixed across hours, keeping initial scores comparable.
     variants = sorted({v for _, v in lab.bank})
     refs = {s: lab.build(s, 0) for s in lab.species}
@@ -28,13 +27,17 @@ def reselect(lab, wide):
     # evaluation seeds back entirely from training and challenger selection.
     opponents = {s: lab.build(s, pool[s][0]) for s in lab.species}
     size = 8 if wide else 4
+    by_species = {}
     for sp in lab.species:
         finalists = sorted(variants, key=lambda v: (-scores[sp, v], v))[:size]
         jobs = {}
         for v in finalists:
             jobs[v] = [key for s, other in opponents.items() if s != sp
                        for key in paired(lab.build(sp, v), other, range(54300001, 54300001 + size))]
-        records = lab.play(itertools.chain.from_iterable(jobs.values()))
+        by_species[sp] = jobs
+    tasks = (k for jobs in by_species.values() for group in jobs.values() for k in group)
+    records = distribute(tasks) if distribute else lab.play(tasks)
+    for sp, jobs in by_species.items():
 
         def points(v):
             total = 0
@@ -42,7 +45,7 @@ def reselect(lab, wide):
                 winner = records[key]['winner']
                 total += .5 if winner == -1 else int(winner == i % 2)
             return total
-        best = max(finalists, key=points)
+        best = max(jobs, key=points)
         scores[sp, best] = 2
     return choose(lab, scores)
 
@@ -62,14 +65,14 @@ def sample_hour(lab, now):
         finish(lab, 'hour', hour)
 
 
-def tick(lab, now, review=False):
+def tick(lab, now, review=False, weekly=True):
     day = now.date().isoformat()
     lab.train(range(12))
     sample_hour(lab, now)
     row = lab.db.execute('select report from results where pack=? and stamp=?',
                          (lab.sha, day)).fetchone()
     current = json.loads(row[0]) if row else None
-    wide = review or now.weekday() == 6
+    wide = review or (weekly and now.weekday() == 6)
     if (current is None or not current.get('finalists')
             or (wide and not current['reviewed'])):
         pool = reselect(lab, wide)
@@ -89,5 +92,3 @@ def tick(lab, now, review=False):
     except (FileNotFoundError, json.JSONDecodeError, KeyError, TypeError):
         pass
     return snapshot(lab, current['pool'], current)
-
-

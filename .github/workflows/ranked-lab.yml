@@ -4,18 +4,23 @@ on:
     - cron: '17 * * * *'
     - cron: '47 * * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        type: boolean
+        description: Run a five-species review on ten workers without ranked games
+        default: false
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: fishduel-ranked-lab
+  group: ${{ inputs.full && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
   ranked-duels:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main'
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && !inputs.full
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -28,7 +33,9 @@ jobs:
       - name: Request idle ranked games
         run: python3 -B -X utf8 ranked-worker/server_worker.py duel
   sample:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *'
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full
+    outputs:
+      due: ${{ steps.sample.outputs.due }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -55,5 +62,36 @@ jobs:
           chmod 700 "$RUNNER_TEMP/godot"
           echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
       - name: Run verified match batches
+        id: sample
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ matrix.rules }}
-
+  review:
+    needs: sample
+    if: >-
+      always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
+      github.ref == 'refs/heads/main' && (inputs.full || (needs.sample.result == 'success' && needs.sample.outputs.due == 'yes'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      max-parallel: 10
+      matrix:
+        lane: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranked-worker/
+      - name: Verify Godot runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot.zip"
+          curl --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --retry 3 -o "$archive" \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_linux.x86_64.zip
+          echo "c7ff14fd28472c8d4f193043de30278dcf7e5241a1dcf7566b02e27addaa33ba  $archive" | sha256sum --check
+          unzip -pq "$archive" Godot_v4.7.1-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
+          chmod 700 "$RUNNER_TEMP/godot"
+          echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Run five-species review
+        run: python3 -B -X utf8 ranked-worker/server_worker.py review ${{ matrix.lane }}
