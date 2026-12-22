@@ -128,6 +128,44 @@ function challengeDetails(r,fish) {
     fish.flatMap(s=>r.checks[s].map(c=>[names[s],names[c.species]+" #"+Number(c.variant),pct(c.rate),
       pct(c.low)+"～"+pct(c.high),num(c.games),c.counter?"有效克制":"未達門檻",esc(c.look||"—"),...fields(c.card)])));
 }
+function fixedComparison(r) {
+  const f=r.fixed;
+  $("fixed").hidden=!f?.anchor;
+  if (!f?.anchor) return;
+  const eel="electric_eel", common=Object.keys(names).filter(s=>s!==eel);
+  const five=r.rules===59, peer=f.anchor;
+  const accepted=common.reduce((n,s)=>n+f.shared[s].length,0);
+  const source=(five?"四魚":"五魚")+"版第 "+Number(f.peer)+" 輪";
+  $("fixed-info").textContent="本輪從"+source+"的 16 套候選中重現 "+accepted+" 套，其中 "+Number(f.added)+" 套新加入。兩版各自選出最強配置，勝率分開計算。";
+  $("shared-ids").innerHTML=table(["魚種","對照版 → 本版"],common.map(s=>[names[s],
+    f.shared[s].map(([a,b])=>"#"+Number(a)+" → #"+Number(b)).join("　")||"—"]));
+  $("fixed-cards").innerHTML=$("fixed-rows").innerHTML="";
+  if (!f.games) {
+    $("fixed-note").textContent="未能完整重現對照版的四種主配置，本輪略過固定比較。";
+    return;
+  }
+  $("sample").textContent+="　·　固定比較 "+num(f.games)+" 場";
+  $("fixed-info").textContent+=" 下表鎖定該輪的四種主配置，兩版用相同種子交換位置重測。電鰻採五魚版當輪主配置。";
+  const rates=new Map();
+  for (const p of f.pairs) {
+    rates.set(p.a+"/"+p.b,p.rate);
+    rates.set(p.b+"/"+p.a,1-p.rate);
+  }
+  const here=(s,t)=>rates.get(s+"/"+t), there=(s,t)=>peer.matrix[s][t].rate;
+  const fourRate=five?there:here, fiveRate=five?here:there;
+  const mean=(s,get)=>common.filter(t=>s!==t).reduce((n,t)=>n+get(s,t),0)/3;
+  const points=d=>{const n=Math.round(d*1000)/10;return (n>0?"+":"")+n.toFixed(1);};
+  $("fixed-rows").innerHTML=table(["魚種","四魚版","五魚版只算原對手","對電鰻","五魚版全部","加入電鰻後（百分點）"],common.map(s=>{
+    const original=mean(s,fourRate), same=mean(s,fiveRate), vsEel=fiveRate(s,eel);
+    const all=(3*same+vsEel)/4;
+    return [names[s],pct(original),pct(same),pct(vsEel),pct(all),"<strong>"+points(all-same)+"</strong>"];
+  }));
+  $("fixed-note").textContent="前兩欄勝率各取原有三個對手的平均。最後一欄是五魚版加入電鰻前後的差值。這些比較僅供分析，不併入上方勝率。";
+  $("fixed-cards").innerHTML=table(["魚種","配置編號","身形與尾鰭",...columns],[...common,eel].map(s=>{
+    const x=s===eel && five?r.summary[s]:peer.summary[s];
+    return [names[s],"#"+Number(x.variant),esc(x.look||"—"),...fields(x.card)];
+  }));
+}
 function display() {
   report=data.reports.find(x=>x.edition===$("edition").value)?.data;
   $("report").hidden=!report;
@@ -175,6 +213,7 @@ function display() {
     return [names[s],"<strong>"+pct(x.rate)+"</strong>",esc(x.look||"—"),...fields(x.card)];
   }));
   if (r.extra) $("sample").textContent+="　·　當輪每日複驗 "+num(r.extra)+" 場";
+  fixedComparison(r);
   metrics();
 }
 function render(d) {

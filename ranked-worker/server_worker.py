@@ -289,6 +289,6 @@ if __name__ == '__main__':
         import traceback
         location = traceback.extract_tb(exc.__traceback__)
         lines = [Path(f.filename).name+':'+str(f.lineno) for f in location if Path(f.filename).name in
-                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py','formula.py','private_exchange.py')]
+                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py','formula.py','private_exchange.py','shared_pool.py')]
         print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
         sys.exit(1)

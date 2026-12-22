@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>陪練與平衡測試｜我的魚最強</title>
   <link rel="stylesheet" href="./ranked-lab.css">
-  <script type="module" src="./ranked-lab.js?v=20261223-strongest"></script>
+  <script type="module" src="./ranked-lab.js?v=20261223-shared"></script>
 </head>
 <body>
 <main>
@@ -55,6 +55,17 @@
         <p>每種魚列出本輪已驗證樣本中選出的最強配置。綜合勝率為對其他魚種主配置的等權平均，和局算半勝。</p>
         <p>屬性依序為力量、耐久、機動、必殺。</p>
         <div id="builds"></div>
+      </section>
+      <section id="fixed" hidden>
+        <h3>固定配置比較</h3>
+        <p id="fixed-info"></p>
+        <div id="fixed-rows"></div>
+        <p id="fixed-note"></p>
+        <details><summary>查看固定配置與共用候選編號</summary>
+          <div id="fixed-cards"></div>
+          <p>下表的箭頭由對照版指向本版。相同配置沿用本版編號，每套只參賽一次。</p>
+          <div id="shared-ids"></div>
+        </details>
       </section>
       <details id="challenges" hidden>
         <summary>歷屆冠軍與替代剋星驗證</summary>

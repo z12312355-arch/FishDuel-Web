@@ -12,6 +12,7 @@ import zlib
 
 from champions import Tournament, distinct, estimate, evaluate_pairs, incumbents
 from worker import encoded, key, digest, paired, rate
+import shared_pool
 
 ARCHIVE = {58:'66c818f9cc66bea4dab4fdf40de10256d88324cebef59823aee987c05cf3aa52',
            59:'21f1ffbc39cd5c6ce84584da0729c63d8f06efe1575d6fd9168fe7784f8be874'}
@@ -217,6 +218,7 @@ def prepare(lab,state,source):
             old[s]=[v for v in distinct(wanted) if str(v) in recent[s]][:6]
             if not old[s]:raise ValueError('Missing previous winner')
             bank[s]={str(v):recent[s][str(v)] for v in old[s]}
+    exchange=shared_pool.admit(lab,source.get('peer'),archive,bank,old,seq)
     specs={}
     trials=[]
     by_ref={}
@@ -318,7 +320,7 @@ def prepare(lab,state,source):
             allocation=dict(collections.Counter(e['source'] for e in entries)))
     info['verified_catalog']=len(verified)
     saved=pack(dict(verified=verified,counts=counts,recent=bank,engine=lab.sha))
-    frozen=pack(dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,due=source['due'],
+    frozen=pack(dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
                      previous=source.get('previous'),seen=source.get('seen',[])))
     if len(frozen)+len(saved)>2000000:raise ValueError('Archive exceeds transfer budget')
     print('Prepared formula roster',seq,info['generated'],info['witnesses'],info['unconfirmed'],
@@ -333,7 +335,7 @@ class FormulaReview(Tournament):
     def __init__(self,lab,lane,batch,call,encode,restore,state):
         super().__init__(lab,lane,batch,call,encode,restore,state)
         if self.lane==0:
-            source=self.send('load',0,formula='source')
+            source=self.send('load',0,formula='source',exchange=1)
             payload=prepare(lab,state,source)
             result=self.send('commit',0,formula='freeze',**payload)
             if not result.get('done'):raise ValueError('Freeze failed')
@@ -384,9 +386,14 @@ class FormulaReview(Tournament):
     def validate(self,picks):
         report=super().validate(picks)
         report.update(search=self.frozen['info'],precision=self.precision,extra=self.precision_games)
+        if self.fixed is not None:
+            report['fixed']=self.fixed
         return report
 
     def precision_plan(self,picks):
+        return self.daily_plan(picks)+shared_pool.schedule(self)
+
+    def daily_plan(self,picks):
         self.locked=[]
         if not self.frozen['due']:return []
         # Each edition receives at most two primary decisions on a Taipei day.
@@ -425,6 +432,7 @@ class FormulaReview(Tournament):
         return jobs
 
     def precision_result(self,data):
+        self.fixed=shared_pool.result(self,data)
         if not self.locked:return
         report=[]
         def label(who):
