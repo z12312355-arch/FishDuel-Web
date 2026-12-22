@@ -178,6 +178,15 @@ def propose(pool,counts,archive,rng,champ,targets,seq,index):
     return picked
 
 
+def matches_recipe(index,entry,proposal,row):
+    # The referee stores these two skills in catalog order.
+    c=entry['card']
+    return (all(abs(a*100-b)<=.002 for a,b in zip(c['attributes'],row['stat']))
+            and c['ultimate_id']==row['ult']
+            and set(c['skill_ids'])==set(proposal['recipe']['skills'])
+            and (index!=0 or (entry['shape'],entry['fin'])==(row['shape'],row['fin'])))
+
+
 def prepare(lab,state,source):
     seq=state['series']
     archive=unpack(source['base'],ARCHIVE[lab.rules])
@@ -252,11 +261,7 @@ def prepare(lab,state,source):
                 if p['recipe']['actions']!=entry['actions']:raise ValueError('Wrong training route')
                 if p['kind']!='evolve':
                     row=archive['rows'][p['origin']]
-                    c=entry['card']
-                    if (any(abs(a*100-b)>.002 for a,b in zip(c['attributes'],row['stat']))
-                        # The referee stores these two skills in catalog order.
-                        or c['ultimate_id']!=row['ult'] or set(c['skill_ids'])!=set(p['skills'])
-                        or (i==0 and (entry['shape'],entry['fin'])!=(row['shape'],row['fin']))):
+                    if not matches_recipe(i,entry,p,row):
                         info['unconfirmed']+=1
                         continue
                     verified[token]=entry
