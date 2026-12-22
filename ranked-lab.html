@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>陪練與平衡測試｜我的魚最強</title>
   <link rel="stylesheet" href="./ranked-lab.css">
-  <script type="module" src="./ranked-lab.js"></script>
+  <script type="module" src="./ranked-lab.js?v=20261223-strongest"></script>
 </head>
 <body>
 <main>
@@ -50,7 +50,12 @@
         </section>
         <section><h3>平衡觀察</h3><p>各魚種對其他魚種等權，和局算半勝。區間跨過 40% 時，過弱與否仍待確認。</p><div id="warnings"></div></section>
       </div>
-      <section><h3>各魚種候選配置</h3><p>從已驗證的育成樣本中選出，尚未窮舉所有組合。數字依序為力量、耐久、機動、必殺。</p><div id="builds"></div></section>
+      <section>
+        <h3>各魚種最強配置</h3>
+        <p>每種魚列出本輪已驗證樣本中選出的最強配置。綜合勝率為對其他魚種主配置的等權平均，和局算半勝。</p>
+        <p>屬性依序為力量、耐久、機動、必殺。</p>
+        <div id="builds"></div>
+      </section>
       <details id="challenges" hidden>
         <summary>歷屆冠軍與替代剋星驗證</summary>
         <p id="selection"></p><div id="coverage"></div><div id="incumbents"></div>
@@ -67,7 +72,7 @@
       </section>
       <details><summary>如何解讀這份報表</summary>
         <p>配對使用相同亂數種子交換雙方位置。魚種對戰與分組樣本分開統計，兩者勝率可能不同。分組數字受對手及搭配影響，無法單獨證明某技能過強。</p>
-        <p>候選配置平均勝率低於 40% 時列入觀察。若估計區間上界也低於 40%，再標記為疑似過弱。</p>
+        <p>本輪最強配置的綜合勝率低於 40% 時列入觀察。若估計區間上界也低於 40%，再標記為疑似過弱。</p>
         <p>有效克制暫定為勝率達 60% 且區間下界高於 50%。本輪未找到剋星仍需再查。有限樣本無法證明絕對無解。</p>
         <p>每日挑戰採用新種子驗證。交換位置的兩場算一組，先用試打決定加測量，再獨立計分。區間採 Hoeffding 界限，同一份報表內的整體勝率、主要對戰和替代配置合計以 95% 為目標。較早的報表使用單項近似區間。</p>
         <p>區間假設各組種子獨立，只反映固定配置下的戰鬥變動。換配置、換版本或玩家選擇不同都可能改變結果。</p>

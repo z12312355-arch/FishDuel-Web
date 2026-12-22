@@ -12,7 +12,14 @@ const stamp = s => new Date(s).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",ho
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const table = (heads, rows) => '<div class="scroll"><table><thead><tr>'+heads.map(s=>'<th scope="col">'+esc(s)+'</th>').join("")+
   '</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
-const fields = c => [esc(c.body),esc(c.passive),c.attributes.map(x=>Math.round(x*100)).join(" / "),esc(c.skills.join("、")),esc(c.ultimate)];
+// Match FishUltimate.card_name for stored cards and caption-only metrics.
+// 瞬影連刺 shares an ID with 幻影三連突 but records a different attack.
+const ultimateAliases = new Map([
+  ["一線破海","一線斷空"],["零式・破","一線斷空"],["迴旋連刺","幻影三連突"],
+  ["雷環絞鎖","萬伏牢籠"],["環身放電","八方電極"],["八方雷殛","八方電極"]
+]);
+const ultimateName = name => ultimateAliases.get(name) ?? name;
+const fields = c => [esc(c.body),esc(c.passive),c.attributes.map(x=>Math.round(x*100)).join(" / "),esc(c.skills.join("、")),esc(ultimateName(c.ultimate))];
 const columns = ["體型","被動","屬性","技能","必殺技"];
 let client, locked=false, busy=false, data, report, activity;
 
@@ -79,7 +86,7 @@ function metrics() {
   $("metric-note").textContent="取自另 "+num(report.samples)+" 場分組模擬。各項傷害為每場平均，多段必殺會分次計中。"+
     (group==="skill"?"每隻魚可計入兩個技能組。":"");
   $("metrics").innerHTML=rows.length?table(["組別","出場","勝率","普攻傷害","必殺施放","必殺命中段數","必殺傷害"],
-    rows.map(x=>[esc(names[x.name]||x.name),x.games,pct(x.rate),x.attack_damage.toFixed(1),x.casts,x.hits,x.ult_damage.toFixed(1)])):"<p>此分組尚無樣本。</p>";
+    rows.map(x=>[esc(group==="ultimate"?ultimateName(x.name):names[x.name]||x.name),x.games,pct(x.rate),x.attack_damage.toFixed(1),x.casts,x.hits,x.ult_damage.toFixed(1)])):"<p>此分組尚無樣本。</p>";
 }
 function challengeDetails(r,fish) {
   const modern=r.method==="champions-v1";
@@ -163,7 +170,10 @@ function display() {
       (x.below40 && x.status!=="weak"?"低於 40%，待複驗":statuses[x.status])+'</span><p>估計區間 '+pct(x.low)+'～'+pct(x.high)+'　'+num(x.games)+' 場</p><p>'+
       (counters.length?"克制者　"+counters.join("、"):"尚無符合判準的對手")+'</p></div>';
   }).join("");
-  $("builds").innerHTML=table(["魚種","身形與尾鰭",...columns],fish.map(s=>[names[s],esc(r.summary[s].look||"—"),...fields(r.summary[s].card)]));
+  $("builds").innerHTML=table(["魚種","綜合勝率","身形與尾鰭",...columns],fish.map(s=>{
+    const x=r.summary[s];
+    return [names[s],"<strong>"+pct(x.rate)+"</strong>",esc(x.look||"—"),...fields(x.card)];
+  }));
   if (r.extra) $("sample").textContent+="　·　當輪每日複驗 "+num(r.extra)+" 場";
   metrics();
 }
