@@ -1,0 +1,151 @@
+const $ = id => document.getElementById(id);
+const names = {common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚",swordfish:"劍魚",electric_eel:"電鰻"};
+const lanes = ["領先配置","均衡育成","替代流派","新配置"];
+const statuses = {weak:"疑似過弱",strong:"未找到克制",watch:"持續觀察",sample:"樣本不足",ok:"已找到克制"};
+const pct = n => (n*100).toFixed(1)+"%";
+const num = n => n.toLocaleString("zh-TW");
+const stamp = s => new Date(s).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const table = (heads, rows) => '<div class="scroll"><table><thead><tr>'+heads.map(s=>'<th scope="col">'+esc(s)+'</th>').join("")+
+  '</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+r[0]+'</th>'+r.slice(1).map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+const fields = c => [esc(c.body),esc(c.passive),c.attributes.map(x=>Math.round(x*100)).join(" / "),esc(c.skills.join("、")),esc(c.ultimate)];
+const columns = ["體型","被動","屬性","技能","必殺技"];
+let client, locked=false, busy=false, data, report, activity;
+
+function options(el, list, active) {
+  el.replaceChildren(...list.map(([value,label])=>new Option(label,value,false,value===active)));
+}
+function live() {
+  const d=data;
+  $("policy").textContent="真人優先，等候滿 "+d.delay+" 秒才加入陪練。雙方照常計分、上榜及領獎。";
+  $("master").textContent=d.enabled?"暫停全部陪練":"啟用積分陪練";
+  $("master").onclick=()=>toggle(!d.enabled);
+  const count=d.partners.filter(p=>p.enabled && p.available && !p.busy && p.cards?.length===4).length;
+  $("summary").innerHTML=[["配對狀態",d.enabled?"已啟用":"已暫停"],["可出賽選手",d.enabled?count:0],
+    ["本季真人對戰",num(d.totals.human)],["本季真人對陪練",num(d.totals.sparring)]]
+    .map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join("");
+  const opened = new Set([...$("partners").querySelectorAll("details[open]")].map(x=>x.id));
+  $("partners").innerHTML=d.partners.map(p=>{
+    const id="seat-"+Number(p.slot);
+    const status=!p.available?"尚未開放":!p.enabled?"停用":p.busy?"裁判結算中":p.cards?.length!==4?"等待配置":d.enabled?"待命":"總開關已關閉";
+    return '<details id="'+id+'" '+(opened.has(id)?"open":"")+'><summary><div class="identity"><b>'+esc(p.name)+'</b><span>'+
+      names[p.species]+'</span><span>'+p.rating+' 分</span><span>'+p.wins+' 勝 '+(p.games-p.wins-p.draws)+' 敗 '+p.draws+
+      ' 和</span><small>'+status+'</small></div></summary><div class="heading"><p>本季段位點數 '+p.points+'　對戰已領金幣 '+p.earned+
+      '　最近出賽 '+(p.played?stamp(p.played):"尚無紀錄")+'</p><button data-seat="'+Number(p.slot)+'">'+(p.enabled?"停用":"啟用")+'此選手</button></div>'+
+      (p.cards?.length?table(["配置",...columns,"本配置勝場／場次"],p.cards.map(x=>[lanes[x.lane],...fields(x.card),x.wins+" / "+x.games])):"")+'</details>';
+  }).join("");
+  $("partners").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    const p=d.partners.find(x=>x.slot===Number(b.dataset.seat));
+    toggle(!p.enabled,p);
+  });
+  $("recent").innerHTML=d.recent.length?table(["時間","陪練選手","配置","對手","陪練結果"],d.recent.map(g=>[
+    stamp(g.at),esc(d.partners.find(x=>x.slot===g.slot)?.name),lanes[g.lane],names[g.opponent]||"其他",{win:"勝",loss:"敗",draw:"和"}[g.outcome]
+  ])):"<p>本季尚無已完成的陪練對戰。</p>";
+}
+function metrics() {
+  const group=$("group").value;
+  const rows=report.metrics.filter(x=>x.axis===group).sort((a,b)=>b.rate-a.rate);
+  $("metric-note").textContent="取自另 "+num(report.samples)+" 場分組模擬。各項傷害為每場平均，多段必殺會分次計中。"+
+    (group==="skill"?"每隻魚可計入兩個技能組。":"");
+  $("metrics").innerHTML=rows.length?table(["組別","出場","勝率","普攻傷害","必殺施放","必殺命中段數","必殺傷害"],
+    rows.map(x=>[esc(names[x.name]||x.name),x.games,pct(x.rate),x.attack_damage.toFixed(1),x.casts,x.hits,x.ult_damage.toFixed(1)])):"<p>此分組尚無樣本。</p>";
+}
+function display() {
+  report=data.reports.find(x=>x.edition===$("edition").value)?.data;
+  $("report").hidden=!report;
+  if (!report) { $("sample").textContent="目前沒有這個日期以前的模擬報表。";return; }
+  const r=report, fish=Object.keys(names).filter(s=>r.summary[s]);
+  const last=activity?.jobs.find(x=>x.rules===r.rules);
+  $("activity").hidden=!activity;
+  if (activity) {
+    const delayed=last && Date.now()-Date.parse(last.created)>3*3600*1000;
+    $("activity").className=(!activity.enabled || delayed)?"watch":"ok";
+    $("activity").textContent=(!activity.enabled?"背景測試已暫停":delayed?"超過三小時未更新":"伺服器背景測試")+
+      (last?"　最近完成 "+stamp(last.created)+"　新增 "+num(last.simulated)+" 場，沿用 "+num(last.reused)+" 場":"　等待首次執行");
+  }
+  $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
+    num(r.cached)+" 場　·　"+(r.reviewed?"含每週克制複驗":"每日初篩");
+  $("matrix").innerHTML=table(["我方",...fish.map(s=>names[s])],fish.map(s=>[names[s],...fish.map(t=>{
+    if (s===t) return "—";
+    const p=r.matrix[s][t].rate;
+    return '<button class="'+(p>=.6?"win":p<.4?"loss":"")+'" data-a="'+s+'" data-b="'+t+'" aria-label="'+names[s]+" 對 "+names[t]+" "+pct(p)+'">'+pct(p)+'</button>';
+  })]));
+  const cells=$("matrix").querySelectorAll("button");
+  cells.forEach(b=>b.onclick=()=>{
+    const {a,b:t}=b.dataset,m=r.matrix[a][t];
+    cells.forEach(c=>c.setAttribute("aria-pressed",String(b===c)));
+    $("cell").textContent=names[a]+" 對 "+names[t]+"　"+pct(m.rate)+"　共 "+num(m.games)+" 場，估計區間 "+pct(m.low)+" 至 "+pct(m.high);
+  });
+  cells[0]?.click();
+  $("warnings").innerHTML=fish.map(s=>{
+    const x=r.summary[s];
+    const counters=r.counters[s].map(c=>names[c.species]+" "+pct(c.rate)+(r.summary[c.species].variant!==c.variant?"（替代配置）":""));
+    return '<div class="row"><strong>'+names[s]+'　'+pct(x.rate)+'</strong><span class="'+esc(x.status)+'">'+
+      (x.below40 && x.status!=="weak"?"低於 40%，待複驗":statuses[x.status])+'</span><p>'+
+      (counters.length?"克制者　"+counters.join("、"):"尚無符合判準的對手")+'</p></div>';
+  }).join("");
+  $("builds").innerHTML=table(["魚種","身形與尾鰭",...columns],fish.map(s=>[names[s],esc(r.summary[s].look||"—"),...fields(r.summary[s].card)]));
+  metrics();
+}
+function render(d) {
+  data=d;
+  const current=d.unlocked?"0.6.0":"0.5.5";
+  const selected=$("edition").value||current;
+  options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+(x.edition===current?" 現行":"")]),selected);
+  options($("day"),[["","最新"],...Array.from(new Set(d.history.map(x=>x.day)),day=>[day,day])],$("day").value);
+  $("edition").onchange=display;
+  $("group").onchange=metrics;
+  if (!$("live").hidden) live();
+  display();
+  $("workspace").hidden=false;
+}
+function stop(msg) {
+  locked=true;
+  data=report=null;
+  $("workspace").replaceChildren();
+  $("workspace").hidden=true;
+  $("message").textContent=msg;
+}
+function toggle(enabled,p) {
+  if (!confirm((enabled?"啟用":"暫停")+(p?p.name:"全部積分陪練")+"？已開始的對戰仍照常結算。")) return;
+  query("toggle",p?{enabled,slot:p.slot}:{enabled});
+}
+async function query(op="read",args={}) {
+  if (busy || locked) return;
+  busy=true;
+  $("workspace").inert=true;
+  $("message").textContent="正在讀取…";
+  try {
+    if ($("day").value) args.day=$("day").value;
+    const {data:d,error}=await client.rpc("fishduel_ranked_lab",{op,args}).abortSignal(AbortSignal.timeout(15000));
+    if (locked) return;
+    if (error) throw error;
+    const health=await client.rpc("fishduel_lab_activity",{}).abortSignal(AbortSignal.timeout(10000));
+    if (locked) return;
+    activity=health.error?null:health.data;
+    render(d);
+    $("message").textContent="";
+  } catch(err) {
+    if (err.code==="42501") stop("這個帳號沒有管理權限。");
+    else if (!locked) {
+      $("workspace").hidden=true;
+      $("message").textContent="無法確認最新狀態，請重新整理後再操作。";
+    }
+  } finally { busy=false;$("workspace").inert=false; }
+}
+async function init() {
+  $("refresh").onclick=()=>location.reload();
+  try {
+    const config=await (await fetch("./cloud-config.json",{cache:"no-store"})).json();
+    const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/+esm");
+    client=createClient(config.url,config.key,{auth:{flowType:"pkce",storageKey:"fishduel-google-session",detectSessionInUrl:false}});
+    const {data:{session}}=await client.auth.getSession();
+    if (!session || session.user.is_anonymous) return stop("請先回遊戲使用管理員的 Google 帳號登入。");
+    client.auth.onAuthStateChange((event,next)=>{
+      if (event==="SIGNED_OUT" || next?.user.id!==session.user.id) stop("登入狀態已變更，請重新登入。");
+    });
+    $("day").onchange=()=>query();
+    await query();
+  } catch {stop("登入服務暫時無法連線。");}
+}
+init();

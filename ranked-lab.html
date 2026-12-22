@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>陪練與平衡測試｜我的魚最強</title>
+  <link rel="stylesheet" href="./ranked-lab.css">
+  <script type="module" src="./ranked-lab.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="eyebrow">我的魚最強　／　管理後臺</div><h1>陪練與平衡測試</h1></div>
+    <nav><a href="./ranked-admin.html#analytics" id="back">賽事分析 ↗</a><button id="refresh">重新整理</button></nav>
+  </header>
+  <p role="status" id="message">正在驗證管理員權限…</p>
+  <div id="workspace" hidden>
+    <div id="live">
+      <div class="heading"><div><h2>積分陪練</h2><p id="policy"></p></div><button id="master"></button></div>
+      <div id="summary" class="stats"></div>
+      <div id="partners"></div>
+      <details class="activity"><summary>近期對戰紀錄</summary><div id="recent"></div></details>
+    </div>
+    <div class="heading section">
+      <div><div class="eyebrow">獨立模擬　／　不影響積分</div><h2>背景平衡測試</h2></div>
+      <div class="filters">
+        <label>版本<select id="edition"></select></label>
+        <label>報表日期<select id="day"></select></label>
+      </div>
+    </div>
+    <p id="activity" hidden></p>
+    <p id="sample"></p>
+    <div id="report" hidden>
+      <div class="grid">
+        <section><h3>魚種對戰勝率</h3>
+          <p>橫列為我方，直欄為對手。點選勝率可查看樣本與估計區間。</p>
+          <div id="matrix"></div><div id="cell" role="status"></div>
+        </section>
+        <section><h3>平衡觀察</h3><p>各魚種對其他魚種等權，和局算半勝。</p><div id="warnings"></div></section>
+      </div>
+      <section><h3>各魚種候選配置</h3><p>從已驗證的育成樣本中選出，尚未窮舉所有組合。數字依序為力量、耐久、機動、必殺。</p><div id="builds"></div></section>
+      <section>
+        <div class="heading"><h3>配置分組表現</h3><label>分組<select id="group">
+          <option value="stat">育成方向</option><option value="species">魚種</option>
+          <option value="body">體型</option><option value="shape">金魚身形</option><option value="fin">金魚尾鰭</option>
+          <option value="passive">被動</option><option value="skill">技能</option><option value="ultimate">必殺技</option>
+        </select></label></div>
+        <p id="metric-note"></p><div id="metrics"></div>
+      </section>
+      <details><summary>如何解讀這份報表</summary>
+        <p>配對使用相同亂數種子交換雙方位置。魚種對戰與分組樣本分開統計，兩者勝率可能不同。分組數字受對手及搭配影響，無法單獨證明某技能過強。</p>
+        <p>候選配置平均勝率低於 40% 時列入觀察。若估計區間上界也低於 40%，再標記為疑似過弱。</p>
+        <p>暫定有效克制需在對戰中達到 60% 勝率，且估計區間下界高於 50%。每週另測替代配置，仍未找到克制時標記待查。有限樣本無法證明絕對無解。</p>
+        <p>區間取交換位置後的種子平均，以約 95% 的近似區間顯示。僅反映亂數變動，未涵蓋配置選擇的不確定性。</p>
+      </details>
+    </div>
+  </div>
+  <footer>我的魚最強　／　時間均為台灣時間</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,167 @@
+"""One GitHub-hosted run. Only transient files live on the runner."""
+import base64
+import datetime as dt
+import gzip
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+import zlib
+
+from cycle import sample_hour, tick
+from worker import Lab, digest, encoded, key
+
+GATE = 'https://myfishking.vercel.app/api/ranked-lab'
+BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
+SCHOOLS = ['common_goldfish', 'shark', 'sunfish', 'swordfish', 'electric_eel']
+ENGINES = {
+    58: ('0.5.5', 'f2787499e1c30723459990b4e88d79ae49fd28e31e86aa7a0d5bd84e792fff49'),
+    59: ('0.6.0', '01906d2a77e4ddbfa43825e547baffec732c6abda985079ddaa1268426f51d31'),
+}
+
+
+def checkpoint(lab, bank_after=0, bouts_after=0):
+    rows = {}
+    for table, fields in (('bank', 'species,variant,build'), ('bouts', 'a,b,seed,outcome')):
+        after = bank_after if table == 'bank' else bouts_after
+        rows[table] = list(lab.db.execute(
+            f'select {fields} from {table} where pack=? and rowid>? order by rowid',
+            (lab.sha, after)))
+    return base64.b64encode(zlib.compress(encoded(rows).encode(), level=6)).decode('ascii')
+
+
+def restore(lab, blob):
+    decoder = zlib.decompressobj()
+    payload = decoder.decompress(base64.b64decode(blob, validate=True), 24000000)
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError('Invalid archive')
+    rows = json.loads(payload)
+    with lab.db:
+        for s, v, raw in rows['bank']:
+            data = json.loads(raw)
+            card = data['card']
+            if (s not in lab.species or card['species'] != s or data['variant'] != v
+                    or card['rules'] != lab.rules or len(data['actions']) != 12 or 'payload' in data):
+                raise ValueError('Invalid cached build')
+            if (s, v) in lab.bank and lab.bank[s, v] != data:
+                raise ValueError('Build conflict')
+            lab.bank[s, v] = data
+            lab.cards[key(card)] = card
+        lab.db.executemany('insert or ignore into bank values(?,?,?,?)',
+                           ((lab.sha, *row) for row in rows['bank']))
+        lab.db.executemany('insert or ignore into bouts values(?,?,?,?,?)',
+                           ((lab.sha, *row) for row in rows['bouts']))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def fetch(url, headers, data=None):
+    request = urllib.request.Request(url, data=data, headers=headers)
+    with urllib.request.build_opener(NoRedirect).open(request, timeout=90) as resp:
+        return resp.read()
+
+
+def rpc(rules, op, data=None):
+    # Each call obtains its own short-lived GitHub identity. The job never has
+    # a database credential, and URLs and tokens are excluded from logs.
+    uri = os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&' + urllib.parse.urlencode({'audience': GATE})
+    auth = 'Bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']
+    body = encoded(dict(op=op, rules=rules, data=data or {})).encode()
+    for attempt in range(3):
+        try:
+            jwt = json.loads(fetch(uri, {'Authorization': auth}))['value']
+            result = json.loads(fetch(GATE, {'Authorization': 'Bearer ' + jwt,
+                                             'Content-Type': 'application/json'}, body))
+            if not isinstance(result, dict):
+                raise ValueError('Invalid response type')
+            return result
+        except (OSError, ValueError, KeyError):
+            if attempt == 2:
+                raise
+            time.sleep(4 * (attempt + 1))
+
+
+def compute(lab, state, call):
+    slot = state['slot']
+    now = dt.datetime.strptime(slot, '%Y-%m-%dT%H').replace(tzinfo=dt.timezone(dt.timedelta(hours=8)))
+    if state['daily']:
+        after = ''
+        while True:
+            chunk = call(lab.rules, 'load', {'after': after})['rows']
+            if not chunk:
+                break
+            for name, blob in chunk:
+                if name <= after:
+                    raise ValueError('Non-increasing checkpoint cursor')
+                restore(lab, blob)
+                after = name
+    # The base reference in hourly deltas is deterministic. Repeated rows are
+    # collapsed at restore. Only new results are checkpointed.
+    offsets = [lab.db.execute(f'select coalesce(max(rowid),0) from {table}').fetchone()[0]
+               for table in ('bank', 'bouts')]
+    if state['daily']:
+        packet = tick(lab, now)
+        packet['report']['source'] = 'runner'
+        packet['report']['as_of'] = dt.datetime.now(dt.timezone.utc).isoformat()
+    else:
+        sample_hour(lab, now)
+        packet = None
+    update = dict(slot=slot, engine=lab.sha, simulated=lab.fresh, reused=lab.hits,
+                  builds=len(lab.bank)-offsets[0], payload=checkpoint(lab, *offsets))
+    if packet:
+        update['packet'] = packet
+    if len(encoded(update).encode()) >= 2400000:
+        raise ValueError('Result batch too large')
+    reply = call(lab.rules, 'commit', update)
+    if not reply.get('done'):
+        raise RuntimeError('Commit not confirmed')
+    return lab.fresh, lab.hits
+
+
+def run(rules):
+    version, expected = ENGINES[rules]
+    state = rpc(rules, 'state')
+    if state.get('skip') or state.get('done'):
+        print('No outstanding work for this time slot.')
+        return
+    if state.get('edition') != version or state.get('engine') != expected:
+        raise ValueError('Unverified engine')
+    with tempfile.TemporaryDirectory() as tmp:
+        pack = Path('care-runtime/referee.pck').resolve()
+        if rules == 59:
+            link = state.pop('url')
+            target = urllib.parse.urlsplit(link)
+            if (target.scheme != 'https' or target.netloc != BUCKET_HOST
+                    or not target.path.startswith('/storage/v1/object/sign/')):
+                raise ValueError('Invalid pack location')
+            pack = Path(tmp) / 'referee.pck'
+            pack.write_bytes(fetch(link, {}))
+        cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22',
+                   packs={version: dict(path=str(pack), rules=rules, sha=expected,
+                                        species=SCHOOLS[:4 if rules == 58 else 5])})
+        lab = Lab(cfg, version, workers=2)
+        try:
+            fresh, cached = compute(lab, state, rpc)
+            print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
+        finally:
+            lab.close()
+
+
+if __name__ == '__main__':
+    try:
+        run(int(sys.argv[1]))
+    except Exception as exc:
+        # Do not print signed URLs, simulation inputs, job identities or stack locals.
+        import traceback
+        location = traceback.extract_tb(exc.__traceback__)
+        lines = [str(f.lineno) for f in location if Path(f.filename).name == 'server_worker.py']
+        print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
+        sys.exit(1)

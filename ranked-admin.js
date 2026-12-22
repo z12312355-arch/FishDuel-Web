@@ -37,12 +37,13 @@ const columns = [
 ];
 const matrixMessage = "全表平均以所有符合篩選的對手計算，和局計入總場數。";
 const matchModes = {
+  sparring: ["真人對陪練", "限正式配對，每場計雙方各一筆出場，和局計入勝率分母。"],
   human: ["真人積分", "每場計雙方各一筆出場，和局計入勝率分母。"],
   bot: ["電腦新秀賽", "每場只計玩家一筆出場，電腦僅列為對手。"],
   solo: ["單人賽", "通關戰績包含伺服器已結算的新舊單人賽。規則版本、魚種、招式與對手條件只套用於配置分析。"],
   free: ["自由挑戰", "只統計已完成的自由挑戰，包含主動挑戰方與守方各一筆出場；不含好友約戰。結果依既有對戰回報，和局計入勝率分母。"],
 };
-const usesRating = () => ["human","bot"].includes($("mode").value);
+const usesRating = () => ["human","sparring","bot"].includes($("mode").value);
 function syncMode() {
   const solo = $("mode").value === "solo";
   $("solo-cup-filter").hidden = !solo;
