@@ -145,7 +145,7 @@ def continuous_plan():
         return 'pause'
     choices=[]
     for rules in (58,59):
-        state=request_once(rules,'state',{'continuous':True})
+        state=request_once(rules,'state',{'continuous':True,'cached':True})
         if state.get('skip'):
             continue
         if state.get('throttle') or state.get('in_progress'):
@@ -199,7 +199,7 @@ def plan():
     # The live roster goes first. The preview is picked up by the following tick.
     # Never download a private pack on this lightweight scheduler job.
     for rules in (58,59):
-        state = rpc(rules, 'state', {'check_champions': True})
+        state = rpc(rules, 'state', {'check_champions': True,'cached':True})
         if state.get('skip'):
             continue
         if (state.get('edition'),state.get('engine')) != ENGINES[rules]:
@@ -209,7 +209,30 @@ def plan():
     return ''
 
 
+def warm():
+    # Called only by the serialized preflight, never by the ten readers.
+    from private_exchange import node
+    from worker import digest
+    expected=ENGINES[59][1]
+    state=rpc(59,'state',dict(cache_seed=expected,continuous=True))
+    if state.get('done') or state.get('skip') or state.get('engine')!=expected:
+        raise RuntimeError('Cache warming deferred')
+    link=state.pop('url')
+    target=urllib.parse.urlsplit(link)
+    if (target.scheme!='https' or target.netloc!=BUCKET_HOST
+            or not target.path.startswith('/storage/v1/object/sign/')):
+        raise ValueError('Invalid pack location')
+    with tempfile.TemporaryDirectory() as tmp:
+        data=fetch(link,{})
+        if digest(data)!=expected:raise ValueError('Unverified pack')
+        plain=Path(tmp)/'private.pck'
+        plain.write_bytes(data)
+        node('seal',['seal',expected,plain,Path('.lab-sealed')/'referee.bin'])
+    print('One authorized referee download sealed for reuse.')
+
+
 def run(rules, lane=None):
+    from private_exchange import Exchange,open_referee
     version, expected = ENGINES[rules]
     parallel = lane is not None
     if parallel:
@@ -218,11 +241,12 @@ def run(rules, lane=None):
         batch = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
         from champions import METHOD
         from formula import FormulaReview
-        state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected, method=METHOD))
+        exchange=Exchange(rules,expected,lane,batch,rpc)
+        state=exchange.state(METHOD)
         if state.get('skip') or state.get('review_id') != batch:
             raise RuntimeError('Review unavailable')
     else:
-        state = rpc(rules, 'state', {})
+        state = rpc(rules, 'state', {'cached':True})
     if state.get('skip') or state.get('done'):
         print('No outstanding work for this time slot.')
         return
@@ -231,20 +255,16 @@ def run(rules, lane=None):
     with tempfile.TemporaryDirectory() as tmp:
         pack = Path('care-runtime/referee.pck').resolve()
         if rules == 59:
-            link = state.pop('url')
-            target = urllib.parse.urlsplit(link)
-            if (target.scheme != 'https' or target.netloc != BUCKET_HOST
-                    or not target.path.startswith('/storage/v1/object/sign/')):
-                raise ValueError('Invalid pack location')
             pack = Path(tmp) / 'referee.pck'
-            pack.write_bytes(fetch(link, {}))
+            open_referee(pack,expected)
+            print('Authenticated referee cache hit. Origin downloads: 0',flush=True)
         cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22',
                    packs={version: dict(path=str(pack), rules=rules, sha=expected,
                                         species=SCHOOLS[:4 if rules == 58 else 5])})
         lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
             if parallel:
-                FormulaReview(lab, lane, batch, rpc, compact_checkpoint, restore, state).run()
+                FormulaReview(lab, lane, batch, exchange, compact_checkpoint, restore, state).run()
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
@@ -276,6 +296,8 @@ if __name__ == '__main__':
             task=continuous_plan() if sys.argv[1]=='continuous' else plan()
             with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
                 print('task='+task,file=output)
+        elif sys.argv[1] == 'warm':
+            warm()
         elif sys.argv[1] == 'duel':
             ranked_round()
         elif sys.argv[1] in ('review', 'review4'):
@@ -287,6 +309,6 @@ if __name__ == '__main__':
         import traceback
         location = traceback.extract_tb(exc.__traceback__)
         lines = [Path(f.filename).name+':'+str(f.lineno) for f in location if Path(f.filename).name in
-                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py','formula.py')]
+                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py','formula.py','private_exchange.py')]
         print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
         sys.exit(1)

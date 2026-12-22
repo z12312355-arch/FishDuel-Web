@@ -50,8 +50,52 @@ jobs:
             /ranked-worker/
       - name: Request idle ranked games
         run: python3 -B -X utf8 ranked-worker/server_worker.py duel
+  referee:
+    needs: plan
+    if: >-
+      always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'push' &&
+      (needs.plan.outputs.task == 'review' || (inputs.full && !inputs.four) ||
+       (github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous))
+    concurrency:
+      group: fishduel-referee-warm
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      cache_key: ${{ steps.version.outputs.cache_key }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranked-worker/
+      - id: version
+        name: Pin the private engine
+        working-directory: ranked-worker
+        run: python3 -B -c "from server_worker import ENGINES; print('cache_key=referee-sealed-v1-'+ENGINES[59][1])" >> "$GITHUB_OUTPUT"
+      - name: Check sealed referee availability
+        id: lookup
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/referee.bin
+          key: ${{ steps.version.outputs.cache_key }}
+          lookup-only: true
+      - name: Fetch once on a cold cache
+        if: steps.lookup.outputs.cache-hit != 'true'
+        env:
+          LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py warm
+      - name: Save only authenticated ciphertext
+        if: steps.lookup.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/referee.bin
+          key: ${{ steps.version.outputs.cache_key }}
   sample:
-    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
+    needs: referee
+    if: always() && !cancelled() && needs.referee.result == 'success' && github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -77,8 +121,17 @@ jobs:
           unzip -pq "$archive" Godot_v4.7.1-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
           chmod 700 "$RUNNER_TEMP/godot"
           echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Restore only the pinned private package
+        if: matrix.rules == 59
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/referee.bin
+          key: ${{ needs.referee.outputs.cache_key }}
+          fail-on-cache-miss: true
       - name: Run verified match batches
         id: sample
+        env:
+          LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ matrix.rules }}
   plan:
     if: >-
@@ -99,10 +152,12 @@ jobs:
         id: next
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }}
   review:
-    needs: plan
+    needs: [plan, referee]
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
-      github.ref == 'refs/heads/main' && (inputs.full || (needs.plan.result == 'success' &&
+      github.ref == 'refs/heads/main' && (needs.referee.result == 'success' ||
+      (inputs.full && inputs.four) || needs.plan.outputs.task == 'review4') &&
+      (inputs.full || (needs.plan.result == 'success' &&
       (needs.plan.outputs.task == 'review4' || needs.plan.outputs.task == 'review')))
     runs-on: ubuntu-24.04
     timeout-minutes: 72
@@ -129,12 +184,28 @@ jobs:
           unzip -pq "$archive" Godot_v4.7.1-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
           chmod 700 "$RUNNER_TEMP/godot"
           echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Restore only the pinned private package
+        if: needs.referee.result == 'success'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/referee.bin
+          key: ${{ needs.referee.outputs.cache_key }}
+          fail-on-cache-miss: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked GitHub artifact client
+        working-directory: ranked-worker/exchange
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run balance review
+        uses: ./ranked-worker/exchange
         env:
           TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
-        run: python3 -B -X utf8 ranked-worker/server_worker.py "$TASK" ${{ matrix.lane }}
+          LANE: ${{ matrix.lane }}
+          LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
   successor:
-    needs: [plan, review]
+    needs: [plan, referee, review]
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
       github.ref == 'refs/heads/main' && vars.BALANCE_PAUSED != 'true' &&
@@ -152,6 +223,7 @@ jobs:
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           PLAN_RESULT: ${{ needs.plan.result }}
+          REFEREE_RESULT: ${{ needs.referee.result }}
           TASK: ${{ needs.plan.outputs.task }}
           REVIEW_RESULT: ${{ needs.review.result }}
         run: |
@@ -160,7 +232,7 @@ jobs:
             # A scheduled or release event only repairs a stopped chain.
             active=$(gh api "repos/$REPO/actions/workflows/ranked-lab.yml/runs?event=workflow_dispatch&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
             if [[ "$active" != 0 ]]; then exit 0; fi
-          elif [[ "$PLAN_RESULT" != success || "$REVIEW_RESULT" == failure ]]; then
+          elif [[ "$PLAN_RESULT" != success || "$REFEREE_RESULT" == failure || "$REVIEW_RESULT" == failure ]]; then
             sleep 300
           elif [[ "$TASK" == pause ]]; then
             sleep 120

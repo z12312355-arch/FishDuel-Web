@@ -1,0 +1,5 @@
+name: Private balance exchange
+description: Run an isolated test worker with access to this workflow's encrypted checkpoints
+runs:
+  using: node24
+  main: launch.cjs

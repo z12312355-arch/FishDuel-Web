@@ -94,7 +94,7 @@ module.exports=async function handler(req,res) {
     return res.status(400).end();
   try {
     const result=await internal('/rest/v1/rpc/fishduel_lab_job',{p_op:op,p_rules:rules,p_data:data});
-    if (op==='state' && rules===59 && !result.skip && !result.done) {
+    if (op==='state' && rules===59 && data.cached!==true && !result.skip && !result.done) {
       const file=process.env.FISHDUEL_PRIVATE_REFEREE;
       if (!/^[\w-]+\/[\w-]+\.pck$/.test(file)) throw Error('configuration');
       const link=await internal('/storage/v1/object/sign/'+file,{expiresIn:180});
