@@ -105,7 +105,7 @@ jobs:
       github.ref == 'refs/heads/main' && (inputs.full || (needs.plan.result == 'success' &&
       (needs.plan.outputs.task == 'review4' || needs.plan.outputs.task == 'review')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 72
     strategy:
       max-parallel: 10
       matrix:

@@ -38,6 +38,11 @@
     <p id="activity" hidden></p>
     <p id="sample"></p>
     <div id="report" hidden>
+      <section id="precision" hidden>
+        <h3>每日獨立複驗</h3>
+        <p id="proof-info"></p><div id="proof-rows"></div>
+        <details id="proof-builds"><summary>查看當時鎖定的配置</summary><div id="proof-cards"></div></details>
+      </section>
       <div class="grid">
         <section><h3>魚種對戰勝率</h3>
           <p>橫列為我方，直欄為對手。點選勝率可查看樣本與估計區間。</p>
@@ -48,7 +53,7 @@
       <section><h3>各魚種候選配置</h3><p>從已驗證的育成樣本中選出，尚未窮舉所有組合。數字依序為力量、耐久、機動、必殺。</p><div id="builds"></div></section>
       <details id="challenges" hidden>
         <summary>歷屆冠軍與替代剋星驗證</summary>
-        <p id="selection"></p><div id="incumbents"></div>
+        <p id="selection"></p><div id="coverage"></div><div id="incumbents"></div>
         <p>下表是獨立複驗的替代養法，勝率以挑戰者為主。主配置間的克制另見上方對戰表。</p>
         <div id="counterchecks"></div>
       </details>

@@ -63,6 +63,19 @@ def allocate(pilot, roster):
 
 class Tournament(Review):
     balanced = True
+    select_rounds = 8
+
+    def qualify(self,s,ranks):
+        return distinct(self.old[s]+[v for v in ranks if v in self.fresh_ids][:6])
+
+    def challengers(self,s,t):
+        return []
+
+    def precision_plan(self,picks):
+        return []
+
+    def precision_result(self,data):
+        pass
 
     def __init__(self, lab, lane, batch, call, encode, restore, state):
         super().__init__(lab, lane, batch, call, encode, restore)
@@ -121,10 +134,9 @@ class Tournament(Review):
 
     def select(self, ranks):
         # All retained champions qualify even when their quick screen was unlucky.
-        finalists = {s:distinct(self.old[s]+[v for v in ranks[s] if v in self.fresh_ids][:6])
-                      for s in self.sp}
+        finalists = {s:self.qualify(s,ranks[s]) for s in self.sp}
         refs = {s:distinct(self.old[s][:1]+ranks[s])[:2] for s in self.sp}
-        seeds = range(self.start+10,self.start+18)
+        seeds = range(self.start+10,self.start+10+self.select_rounds)
         data = self.assign(1, (j for s in self.sp for v in finalists[s] for t in self.sp if s!=t
                                for u in refs[t] for j in paired(self.card(s,v),self.card(t,u),seeds)))
         ranking = self.rank(finalists,refs,seeds,data)
@@ -158,7 +170,7 @@ class Tournament(Review):
             # Tie-breaking rotates by target and series; give generalists a second chance.
             vs = sorted(vs,key=lambda v:(-points(v),key([self.seq,s,t,v])))
             n = 6 if s in self.unresolved else 3
-            short[s,t] = distinct(vs[:n]+self.pool[t][1:3]+self.old[t][:2])
+            short[s,t] = distinct(vs[:n]+self.pool[t][1:3]+self.old[t][:2]+self.challengers(s,t))
             short[s,t] = [v for v in short[s,t] if v != self.pool[t][0]]
         return short
 
@@ -167,6 +179,7 @@ class Tournament(Review):
         data = self.assign(3,(j for (s,t),vs in short.items() for v in vs
                              for j in paired(self.card(t,v),self.leader[s],probes)))
         picks = []
+        self.probe_rates = {}
         for s in self.sp:
             options = []
             for t in self.sp:
@@ -174,6 +187,7 @@ class Tournament(Review):
                 def points(v):
                     return evaluate_pairs(data,self.card(t,v),self.leader[s],probes)
                 best = max(short[s,t],key=points)
+                self.probe_rates[s,t,best]=points(best)
                 options.append((points(best),t,best))
             # A potential absence of counters merits a confirmation from each rival.
             chosen = sorted(options,reverse=True)[:len(options) if s in self.unresolved else 1]
@@ -197,7 +211,9 @@ class Tournament(Review):
             seeds = range(base,base+CONFIRM)
             samples[s,t,v] = seeds
             tasks.extend(paired(self.card(t,v),self.leader[s],seeds))
+        tasks.extend(self.precision_plan(picks))
         data = self.assign(4,tasks)
+        self.precision_result(data)
         comparisons = len(self.duels)+len(self.sp)+len(picks)
         summary, matrix, counters, checks = {}, {}, {}, {}
         for s in self.sp:

@@ -39,10 +39,11 @@ class Lab:
   self.bank={(s,v):json.loads(obj)for s,v,obj in self.db.execute('select species,variant,build from bank where pack=?',(self.sha,))}
   self.bank={k:x for k,x in self.bank.items() if k[0]!='common_goldfish' or x.get('shape') and x.get('fin')}
   self.cards={key(x['card']):x['card'] for x in self.bank.values()}
- def run_engine(self,jobs):
+ def run_engine(self,jobs,script='batch.gd'):
+  if script not in ('batch.gd','formula.gd'):raise ValueError('Unknown offline script')
   with tempfile.TemporaryDirectory(dir=self.work)as folder:
    q=Path(folder);inp=q/'batch.json';out=q/'result.jsonl';save(inp,jobs)
-   cmd=[self.cfg['godot'],'--headless','--path',str(q),'--main-pack',str(self.engine),'--log-file',str(q/'godot.log'),'-s',str(HERE/'batch.gd'),'--',str(inp),str(out)]
+   cmd=[self.cfg['godot'],'--headless','--path',str(q),'--main-pack',str(self.engine),'--log-file',str(q/'godot.log'),'-s',str(HERE/script),'--',str(inp),str(out)]
    env={k:v for k,v in os.environ.items() if k.upper() in ['PATH','SYSTEMROOT','TEMP','TMP','WINDIR']}
    env.update(APPDATA=folder,LOCALAPPDATA=folder,HOME=folder,XDG_DATA_HOME=folder)
    flags=(subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)if os.name=='nt'else 0
@@ -133,7 +134,7 @@ def detail(lab,bouts):
   for who,h in enumerate([a,b]):
    card=lab.cards[h];data=by_card[h]
    labels=[('species',card['species']),('passive',card['passive']),('body',str(card['body'])),
-    ('ultimate',card['ultimate']),('stat',['均衡','力量','耐久','機動','必殺'][data['variant']%5])]
+    ('ultimate',card['ultimate']),('stat',['均衡','力量','耐久','機動','必殺'][data.get('route',data['variant']%5)])]
    if card['species']=='common_goldfish':
     labels.extend([('shape',data['shape']),('fin',data['fin'])])
    labels.extend(('skill',x)for x in card['skills'])

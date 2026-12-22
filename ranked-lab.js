@@ -83,11 +83,37 @@ function metrics() {
 }
 function challengeDetails(r,fish) {
   const modern=r.method==="champions-v1";
+  if ($("precision")) {
+    $("precision").hidden=!r.search;
+    const proof=r.precision;
+    $("proof-rows").innerHTML=$("proof-cards").innerHTML="";
+    $("proof-builds").hidden=!proof;
+    $("proof-info").textContent="首輪先建立可重現的配置庫。下輪開始每天挑選新問題，使用獨立種子複驗。";
+    if (proof) {
+      $("proof-info").textContent=proof.day+"　第 "+Number(proof.series)+" 輪　"+num(proof.games)+" 場。兩版每天合計最多四題，當批同時涵蓋率目標 95%。以下只適用於當時的配置。";
+      const person=x=>names[x.species]+" #"+Number(x.variant);
+      const verdict={weak:"上界低於 40%",above:"下界高於 40%",watch:"仍跨過 40%",counter:"有效克制",unconfirmed:"未確認克制"};
+      $("proof-rows").innerHTML=table(["驗證項目","受測配置","對手","勝率","區間","場次","結論"],
+        proof.questions.map(x=>[x.kind==="overall"?"等權勝率":"克制關係",person(x.subject),
+          x.opponents.map(person).join("、"),pct(x.rate),pct(x.low)+"～"+pct(x.high),num(x.games),verdict[x.verdict]]));
+      const cards=proof.questions.flatMap(q=>[q.subject,...q.opponents]);
+      $("proof-cards").innerHTML=table(["配置","外型",...columns],
+        Array.from(new Map(cards.map(x=>[person(x),x])).values(),x=>[person(x),esc(x.look||"—"),...fields(x.card)]));
+    }
+  }
+  if ($("coverage")) $("coverage").innerHTML="";
   if (!$("challenges")) return;
   $("challenges").hidden=!modern;
   if (!modern) return;
   const label=xs=>xs.map(s=>names[s]).join("、")||"無";
   $("selection").textContent="每種魚另育成 "+r.new_variants+" 套新配置，金魚含九種外型組合。保留歷屆優勝和替代養法，依本版規則重新育成。接近 40% 加測的魚有 "+label(r.focus)+"。擴大剋星搜尋的魚有 "+label(r.unresolved)+"。";
+  if (r.search && $("coverage")) {
+    const f=r.search;
+    $("selection").textContent="公式搜尋涵蓋 "+num(f.generated)+" 套既有養法與技能搭配。每魚選 45 套參賽，另保留歷屆優勝。這輪重用 "+num(f.reused)+" 套，另有 "+num(f.unconfirmed)+" 套無法重現，已排除。下表只統計每魚的 45 套。";
+    $("coverage").innerHTML=table(["魚種","技能組","含猛衝","被動","必殺技","體型級別","陪練隊","金魚外型","補缺／改良／剋星／遞補"],
+      fish.map(s=>{const c=f.coverage[s], a=c.allocation; return [names[s],c.pairs,c.rush,c.passives,c.ultimates,c.sizes,c.teams,c.looks||"—",
+        [a.cover,a.evolve,a.counter,a.reserve].map(n=>Number(n||0)).join("／")];}));
+  }
   $("incumbents").innerHTML=table(["魚種","歷史編號","複選套數","入選","試打的替代對手","總勝率驗證場次"],
     fish.map(s=>[names[s],r.retained[s].map(v=>"#"+Number(v)).join("、")||"—",r.finalists[s],
       "#"+Number(r.summary[s].variant)+(r.retained[s].includes(r.summary[s].variant)?"（保留）":"（新）"),r.screened[s],num(r.summary[s].games)]));
@@ -114,7 +140,7 @@ function display() {
     const stale=!$("day").value && Date.now()-Date.parse(r.as_of)>3*3600*1000;
     $("activity").hidden=false;
     $("activity").className=(stale||activity?.enabled===false)?"watch":"ok";
-    $("activity").textContent=(activity?.enabled===false?"背景測試暫停":stale?"完整結果超過 3 小時未更新":"連續冠軍挑戰")+"　第 "+Number(r.series)+" 輪　完成於 "+stamp(r.as_of);
+    $("activity").textContent=(activity?.enabled===false?"背景測試暫停":stale?"完整結果超過 3 小時未更新":"連續冠軍挑戰")+(r.search?"　公式搜尋":"")+"　第 "+Number(r.series)+" 輪　完成於 "+stamp(r.as_of);
     $("sample").textContent=num(r.builds)+" 組候選　·　共 "+num(r.new)+" 場　·　主配置驗證 "+num(r.matches)+" 場　·　替代剋星驗證 "+num(r.verification)+" 場";
   } else $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
     num(r.cached)+" 場　·　"+(r.reviewed?"含每週克制複驗":"每日初篩");
@@ -138,6 +164,7 @@ function display() {
       (counters.length?"克制者　"+counters.join("、"):"尚無符合判準的對手")+'</p></div>';
   }).join("");
   $("builds").innerHTML=table(["魚種","身形與尾鰭",...columns],fish.map(s=>[names[s],esc(r.summary[s].look||"—"),...fields(r.summary[s].card)]));
+  if (r.extra) $("sample").textContent+="　·　當輪每日複驗 "+num(r.extra)+" 場";
   metrics();
 }
 function render(d) {

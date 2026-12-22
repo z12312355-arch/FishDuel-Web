@@ -216,7 +216,8 @@ def run(rules, lane=None):
         # Spread authentication and database connections over several seconds.
         time.sleep(lane*.65)
         batch = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
-        from champions import Tournament, METHOD
+        from champions import METHOD
+        from formula import FormulaReview
         state = rpc(rules, 'state', dict(review_id=batch, lane=lane, engine=expected, method=METHOD))
         if state.get('skip') or state.get('review_id') != batch:
             raise RuntimeError('Review unavailable')
@@ -243,7 +244,7 @@ def run(rules, lane=None):
         lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
             if parallel:
-                Tournament(lab, lane, batch, rpc, compact_checkpoint, restore, state).run()
+                FormulaReview(lab, lane, batch, rpc, compact_checkpoint, restore, state).run()
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
@@ -286,6 +287,6 @@ if __name__ == '__main__':
         import traceback
         location = traceback.extract_tb(exc.__traceback__)
         lines = [Path(f.filename).name+':'+str(f.lineno) for f in location if Path(f.filename).name in
-                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py')]
+                 ('server_worker.py', 'parallel_review.py', 'cycle.py', 'worker.py','champions.py','formula.py')]
         print('Worker stopped:', type(exc).__name__, getattr(exc, 'code', ''), 'stage', '.'.join(lines))
         sys.exit(1)
