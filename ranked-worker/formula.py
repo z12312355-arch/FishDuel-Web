@@ -219,7 +219,7 @@ def prepare(lab,state,source):
             old[s]=[v for v in distinct(wanted) if str(v) in recent[s]][:6]
             if not old[s]:raise ValueError('Missing previous winner')
             bank[s]={str(v):recent[s][str(v)] for v in old[s]}
-    exchange=shared_pool.admit(lab,source.get('peer'),archive,bank,old,seq)
+    exchange=shared_pool.admit(lab,source.get('peer'),archive,bank,old,seq,recent)
     specs={}
     trials=[]
     by_ref={}

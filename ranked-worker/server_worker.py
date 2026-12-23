@@ -129,7 +129,9 @@ def rpc(rules,op,data=None):
     raise TimeoutError('Production remains busy')
 
 
-def continuous_plan():
+def continuous_plan(rules):
+    if rules not in ENGINES:
+        raise ValueError('Unknown edition')
     # Check the public, non-cached version RPC before scheduling compute.
     for attempt in range(3):
         start=time.monotonic()
@@ -143,19 +145,21 @@ def continuous_plan():
             time.sleep(15)
     else:
         return 'pause'
-    choices=[]
-    for rules in (58,59):
-        state=request_once(rules,'state',{'continuous':True,'cached':True})
-        if state.get('skip'):
-            continue
-        if state.get('throttle') or state.get('in_progress'):
-            return 'pause'
-        if (state.get('edition'),state.get('engine'))!=ENGINES[rules]:
-            raise ValueError('Unverified release')
-        choices.append((int(state['last_series']),rules))
-    if not choices:
+    state=request_once(rules,'state',{'continuous':True,'cached':True})
+    if state.get('skip'):
         return ''
-    return 'review4' if min(choices)[1]==58 else 'review'
+    if state.get('throttle') or state.get('in_progress'):
+        return 'pause'
+    if (state.get('edition'),state.get('engine'))!=ENGINES[rules]:
+        raise ValueError('Unverified release')
+    return 'review4' if rules==58 else 'review'
+
+
+def record_failure(rules):
+    batch=os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+    reply=request_once(rules,'commit',dict(failed_run=batch,engine=ENGINES[rules][1],continuous=True))
+    if not reply.get('skip') and not reply.get('done'):
+        raise RuntimeError('Failure status not recorded')
 
 
 def compute(lab, state, call):
@@ -278,9 +282,11 @@ def run(rules, lane=None):
 if __name__ == '__main__':
     try:
         if sys.argv[1] in ('plan','continuous'):
-            task=continuous_plan() if sys.argv[1]=='continuous' else plan()
+            task=continuous_plan(int(sys.argv[2])) if sys.argv[1]=='continuous' else plan()
             with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
                 print('task='+task,file=output)
+        elif sys.argv[1] == 'failure':
+            record_failure(int(sys.argv[2]))
         elif sys.argv[1] == 'warm':
             warm()
         elif sys.argv[1] in ('review', 'review4'):

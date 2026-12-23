@@ -222,8 +222,25 @@ function display() {
   fixedComparison(r);
   metrics();
 }
+function streamProgress(health, unlocked) {
+  const box=$("streams");
+  box.replaceChildren();
+  for (const item of health?.streams ?? []) {
+    if (item.rules!==59 && (item.rules!==58 || unlocked)) continue;
+    const line=document.createElement("p");
+    const name=item.rules===58?"四魚":"五魚";
+    const state=!health.enabled?"已暫停":item.running?"第 "+item.running+" 輪測試中":"等待下一輪";
+    const last=item.last_completed?"上次完成第 "+item.last_series+" 輪（"+stamp(item.last_completed)+"）":"本版尚未完成整輪";
+    const warning=item.failures>=2;
+    line.className=warning?"watch":"";
+    line.textContent=name+"　"+state+(warning?"　連續 "+item.failures+" 次未完成":"")+"　"+last;
+    box.append(line);
+  }
+  box.hidden=!box.childElementCount;
+}
 function render(d) {
   data=d;
+  streamProgress(activity,d.unlocked);
   const current=d.unlocked?"0.6.0":"0.5.6";
   const selected=$("edition").value||current;
   options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+

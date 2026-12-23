@@ -1,8 +1,11 @@
 name: Ranked balance simulation
+run-name: ${{ inputs.continuous && (inputs.four && 'Balance 58' || 'Balance 59') || 'Balance maintenance' }}
 on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/ranked-lab.yml'
+      - 'ranked-worker/**'
       - 'care-runtime/referee.pck'
       - 'care-runtime/release_pack.cjs'
       - 'care-runtime/care_build.cjs'
@@ -17,7 +20,7 @@ on:
         default: false
       four:
         type: boolean
-        description: Use the current four-species release for a full review
+        description: Use the four-species release for this review or continuous stream
         default: false
       daily:
         type: boolean
@@ -25,7 +28,7 @@ on:
         default: false
       continuous:
         type: boolean
-        description: Run one protected tournament and queue its successor, without ranked games
+        description: Run one protected tournament and queue this edition only, without ranked games
         default: false
 
 permissions:
@@ -33,7 +36,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ (inputs.full || inputs.daily || inputs.continuous) && 'fishduel-full-review' || 'fishduel-ranked-lab' }}
+  group: ${{ (inputs.full || inputs.continuous) && (inputs.four && 'fishduel-review-58' || 'fishduel-review-59') || inputs.daily && 'fishduel-review-daily' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
@@ -135,9 +138,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /ranked-worker/
-      - name: Select one eligible edition
+      - name: Check this edition and production load
         id: next
-        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }} ${{ inputs.four && '58' || '59' }}
   review:
     needs: [plan, referee]
     if: >-
@@ -191,6 +194,23 @@ jobs:
           TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
           LANE: ${{ matrix.lane }}
           LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
+  failure-status:
+    needs: [plan, referee, review]
+    if: >-
+      always() && !cancelled() && inputs.continuous &&
+      github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' &&
+      (needs.plan.result == 'failure' || needs.referee.result == 'failure' || needs.review.result == 'failure')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ranked-worker/
+      - name: Record the failed attempt for this edition
+        run: python3 -B -X utf8 ranked-worker/server_worker.py failure ${{ inputs.four && '58' || '59' }}
   successor:
     needs: [plan, referee, review]
     if: >-
@@ -204,26 +224,37 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Hand off to exactly one new tournament
+      - name: Continue this edition or recover missing streams
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
+          FOUR: ${{ inputs.four && 'true' || 'false' }}
           PLAN_RESULT: ${{ needs.plan.result }}
           REFEREE_RESULT: ${{ needs.referee.result }}
           TASK: ${{ needs.plan.outputs.task }}
           REVIEW_RESULT: ${{ needs.review.result }}
         run: |
           set -euo pipefail
+          enqueue() {
+            gh workflow run ranked-lab.yml -R "$REPO" --ref main -f continuous=true -f four="$1"
+          }
           if [[ "$EVENT" != workflow_dispatch ]]; then
-            # A scheduled or release event only repairs a stopped chain.
-            active=$(gh api "repos/$REPO/actions/workflows/ranked-lab.yml/runs?event=workflow_dispatch&per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
-            if [[ "$active" != 0 ]]; then exit 0; fi
-          elif [[ "$PLAN_RESULT" != success || "$REFEREE_RESULT" == failure || "$REVIEW_RESULT" == failure ]]; then
+            # Repair only missing queues. A maintenance run never plays games.
+            active=$(gh api "repos/$REPO/actions/workflows/ranked-lab.yml/runs?event=workflow_dispatch&per_page=100" --jq '.workflow_runs[] | select(.head_branch == "main" and .status != "completed") | .display_title')
+            failed=0
+            if ! grep -Fxq 'Balance 59' <<<"$active"; then enqueue false || failed=1; fi
+            if ! grep -Fxq 'Balance 58' <<<"$active"; then
+              version=$(curl -fsS --max-time 8 https://myfishking.vercel.app/api/game-content | jq -r '.version')
+              if [[ "$version" == 0.5.0 ]]; then enqueue true || failed=1; fi
+            fi
+            exit "$failed"
+          fi
+          if [[ "$PLAN_RESULT" != success || "$REFEREE_RESULT" == failure || "$REVIEW_RESULT" == failure ]]; then
             sleep 300
           elif [[ "$TASK" == pause ]]; then
             sleep 120
           elif [[ "$REVIEW_RESULT" != success ]]; then
             exit 0
           fi
-          gh workflow run ranked-lab.yml -R "$REPO" --ref main -f continuous=true
+          enqueue "$FOUR"

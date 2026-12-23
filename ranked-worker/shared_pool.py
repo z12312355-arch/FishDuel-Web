@@ -50,7 +50,7 @@ def proposals(peer,rules,archive):
     return items
 
 
-def admit(lab,peer,archive,bank,old,seq):
+def admit(lab,peer,archive,bank,old,seq,recent=None):
     """Replay up to sixteen portable recipes on lane zero before freezing the roster."""
     from formula import validate_entry, direction
     if not peer:
@@ -58,6 +58,10 @@ def admit(lab,peer,archive,bank,old,seq):
     if not 0<peer['series']<seq:
         raise ValueError('Future shared roster')
     items=proposals(peer,lab.rules,archive)
+    # 90 and higher are generated in non-overlapping blocks of 45. Never
+    # overwrite a local incumbent, a recent recipe or another visitor's ID.
+    reserved={s:set(old[s]) | set(peer['pool'][s]) | set(map(int,bank[s])) |
+              set(map(int,(recent or {}).get(s,{}))) for s in COMMON}
     trials=[dict(recipe=r) for _,_,_,r in items if r]
     if trials:
         trials[0]['catalog']=dict(stock=archive['stock'],teams=archive['teams'])
@@ -65,6 +69,8 @@ def admit(lab,peer,archive,bank,old,seq):
     shared={s:[] for s in COMMON}
     added=0
     for s,v,entry,recipe in items:
+        if type(v) is not int or not 0<=v<90+45*(seq-1):
+            raise ValueError('Invalid shared variant')
         # Legacy random builds without a portable recipe stay in their own edition.
         if not recipe: continue
         item=next(results)
@@ -73,9 +79,11 @@ def admit(lab,peer,archive,bank,old,seq):
         validate_entry(lab,COMMON.index(s),item)
         local=next((int(k) for k,x in bank[s].items() if identity(x)==identity(item)),None)
         if local is None:
-            if str(v) in bank[s] or not 0<=v<90+45*(seq-1):
-                raise ValueError('Conflicting shared variant')
             local=v
+            prior=(recent or {}).get(s,{}).get(str(v))
+            if str(v) in bank[s] or (prior and identity(prior)!=identity(item)):
+                local=next(n for n in range(89,-1,-1) if n not in reserved[s])
+                reserved[s].add(local)
             bank[s][str(local)]=dict(item,variant=local,source='shared',target='',token=entry['token'],
                                      route=direction(item['actions']),recipe=recipe)
             old[s].append(local)
