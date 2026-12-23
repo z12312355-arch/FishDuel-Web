@@ -4,7 +4,7 @@ const path=require("node:path");
 const {seal,open}=require('./seal.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const check=b=>{if(!b) throw Error('Invalid exchange');};
-async function transfer(client,dir,action,keys,scope){
+async function transfer(client,dir,action,keys,scope,wait=sleep){
   const ids=keys.map(k=>'lab-'+scope+'-'+k);
   const aad=id=>'checkpoint/v1/'+id;
   if(action==='send'){
@@ -35,10 +35,23 @@ async function transfer(client,dir,action,keys,scope){
         const id=pending.shift(),i=ids.indexOf(id);
         const artifact=active.get(id);
         check(artifact.id && artifact.size<3000000);
-        const target=path.join(dir,'sealed-'+i);
-        fs.mkdirSync(target,{mode:0o700});
-        await client.downloadArtifact(artifact.id,{path:target});
-        const file=path.join(target,'segment.bin');
+        // Retry only an unavailable transfer, never a failed integrity check.
+        // Keep the immutable artifact ID and isolate any partially written files.
+        let file;
+        for(let attempt=0;attempt<3;attempt++){
+          const target=path.join(dir,'sealed-'+i+'-'+attempt);
+          fs.mkdirSync(target,{mode:0o700});
+          file=path.join(target,'segment.bin');
+          try{
+            await client.downloadArtifact(artifact.id,{path:target});
+            if(!fs.existsSync(file))throw Error('Missing segment');
+            break;
+          }catch{
+            const backoff=2000*2**attempt+Math.floor(Math.random()*1000);
+            if(attempt===2 || Date.now()+backoff>=deadline)throw Error('Download unavailable');
+            await wait(backoff);
+          }
+        }
         const st=fs.lstatSync(file);
         check(st.isFile() && st.size<2500000);
         const output=open(fs.readFileSync(file),aad(id));
