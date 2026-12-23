@@ -5,19 +5,19 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from worker import encoded, digest
+from worker import encoded, digest, run_until, EditionClosed
 
 HERE=Path(__file__).resolve().parent
 LANES=10
 
 
-def node(module,args,timeout=90):
+def node(module,args,timeout=90,until=None):
     # Use the bundled action runtime. Godot gets its own minimal environment
     # from Lab.run_engine and never receives the encryption key or job token.
     script=HERE/'exchange'/(module+'.cjs')
-    p=subprocess.run([os.environ.get('LAB_NODE','node'),str(script),*map(str,args)],
+    p=run_until([os.environ.get('LAB_NODE','node'),str(script),*map(str,args)],
                      stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                     timeout=timeout)
+                     timeout=timeout,until=until)
     if p.returncode:
         print('Private exchange failed:',module,args[1] if module=='transfer' else args[0],
               args[3] if module=='transfer' else '',flush=True)
@@ -35,6 +35,7 @@ class Exchange:
         self.mine={}
         self.receipts=[]
         self.frozen=None
+        self.until=None
 
     def upload(self,name,value):
         with tempfile.TemporaryDirectory() as scratch:
@@ -43,7 +44,7 @@ class Exchange:
 
     def download(self,names):
         with tempfile.TemporaryDirectory() as scratch:
-            node('transfer',[scratch,'receive',self.scope,*names],1010)
+            node('transfer',[scratch,'receive',self.scope,*names],1010,until=self.until)
             return [json.loads(Path(scratch,k+'.json').read_bytes()) for k in names]
 
     def state(self,method):
@@ -51,10 +52,24 @@ class Exchange:
             identity=dict(review_id=self.batch,lane=0,engine=self.engine,method=method,cached=True)
             self.current=self.remote(self.rules,'state',identity)
             self.current.pop('url',None)
+            self.until=self.current.get('dual_until')
+            if self.current.get('skip'):self.retire()
             return self.current
         [msg]=self.download(['roster'])
         self.roster=msg['roster']
+        self.until=msg['state'].get('dual_until')
         return msg['state']
+
+    def retire(self):
+        # Release lanes waiting for a roster when the event opens during setup.
+        if self.lane==0 and self.frozen is None:
+            self.upload('roster',dict(roster=None,state={'skip':True}))
+
+    def request(self,op,data):
+        reply=self.remote(self.rules,op,data)
+        if reply.get('retired') or (reply.get('skip') and self.until is not None):
+            raise EditionClosed()
+        return reply
 
     def __call__(self,rules,op,d):
         if (rules!=self.rules or d['review_id']!=self.batch or d['lane']!=self.lane
@@ -62,7 +77,7 @@ class Exchange:
             raise ValueError('Inconsistent worker identity')
         mode=d.get('formula')
         if mode=='source' and op=='load' and self.lane==0:
-            return self.remote(rules,op,d)
+            return self.request(op,d)
         if mode=='freeze' and op=='commit' and self.lane==0:
             self.frozen=dict(roster=d['roster'],cache=d['cache'])
             self.upload('roster',dict(roster=d['roster'],state=self.current))
@@ -79,7 +94,7 @@ class Exchange:
             packet['report']=dict(d['report'],transport='sealed-v1')
             if len(encoded(packet).encode())>2350000:
                 raise ValueError('Oversized final report')
-            return self.remote(rules,op,packet)
+            return self.request(op,packet)
         if phase>=5:
             raise ValueError('Unknown phase')
         if op=='commit':

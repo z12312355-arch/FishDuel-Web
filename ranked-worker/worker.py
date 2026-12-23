@@ -9,6 +9,21 @@ def encoded(x):return json.dumps(x,sort_keys=True,ensure_ascii=False,separators=
 def digest(b):return hashlib.sha256(b).hexdigest()
 def key(x):return digest(encoded(x).encode())
 def clock():return dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
+
+class EditionClosed(Exception):
+ """The scheduled launch ended a pre-release worker's eligibility."""
+
+def run_until(cmd,*,until=None,timeout,**kwargs):
+ # Use one database-supplied deadline for all lanes, including queued batches.
+ remaining=None if until is None else until-clock().timestamp()
+ if remaining is not None and remaining<=0:raise EditionClosed()
+ limited=remaining is not None and remaining<=timeout
+ try:
+  return subprocess.run(cmd,timeout=remaining if limited else timeout,**kwargs)
+ except subprocess.TimeoutExpired as exc:
+  if limited:raise EditionClosed() from exc
+  raise
+
 def load(p):return json.loads(Path(p).read_bytes())
 def save(p,x):
  p=Path(p);tmp=p.with_suffix('.part')
@@ -47,7 +62,8 @@ class Lab:
    env={k:v for k,v in os.environ.items() if k.upper() in ['PATH','SYSTEMROOT','TEMP','TMP','WINDIR']}
    env.update(APPDATA=folder,LOCALAPPDATA=folder,HOME=folder,XDG_DATA_HOME=folder)
    flags=(subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)if os.name=='nt'else 0
-   r=subprocess.run(cmd,cwd=q,env=env,capture_output=True,creationflags=flags,timeout=60+len(jobs)*15)
+   r=run_until(cmd,cwd=q,env=env,capture_output=True,creationflags=flags,timeout=60+len(jobs)*15,
+               until=self.cfg.get('dual_until'))
    if r.returncode or b'SCRIPT ERROR' in r.stdout+r.stderr:raise RuntimeError((r.stdout+r.stderr)[-750:].decode(errors='replace'))
    result=[json.loads(line)for line in out.read_text('utf8').splitlines()]
    if len(result)!=len(jobs):raise RuntimeError('Incomplete Godot batch')

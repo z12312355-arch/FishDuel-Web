@@ -13,7 +13,7 @@ import urllib.request
 import zlib
 
 from cycle import sample_hour, tick
-from worker import Lab, encoded, key
+from worker import Lab, encoded, key, EditionClosed
 
 GATE = 'https://myfishking.vercel.app/api/ranked-lab'
 BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
@@ -243,7 +243,7 @@ def run(rules, lane=None):
         from formula import FormulaReview
         exchange=Exchange(rules,expected,lane,batch,rpc)
         state=exchange.state(METHOD)
-        if state.get('skip') or state.get('review_id') != batch:
+        if not state.get('skip') and state.get('review_id') != batch:
             raise RuntimeError('Review unavailable')
     else:
         state = rpc(rules, 'state', {'cached':True})
@@ -258,7 +258,7 @@ def run(rules, lane=None):
             pack = Path(tmp) / 'referee.pck'
             open_referee(pack,expected)
             print('Authenticated referee cache hit. Origin downloads: 0',flush=True)
-        cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22',
+        cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22', dual_until=state.get('dual_until'),
                    packs={version: dict(path=str(pack), rules=rules, sha=expected,
                                         species=SCHOOLS[:4 if rules == 58 else 5])})
         lab = Lab(cfg, version, workers=4 if parallel else 2)
@@ -268,6 +268,9 @@ def run(rules, lane=None):
                 return
             fresh, cached = compute(lab, state, rpc)
             print('Simulation batch committed.', fresh, 'new,', cached, 'reused.')
+        except EditionClosed:
+            if parallel:exchange.retire()
+            print('Pre-release work retired. No partial report published.',flush=True)
         finally:
             lab.close()
 

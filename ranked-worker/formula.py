@@ -335,7 +335,9 @@ class FormulaReview(Tournament):
     def __init__(self,lab,lane,batch,call,encode,restore,state):
         super().__init__(lab,lane,batch,call,encode,restore,state)
         if self.lane==0:
-            source=self.send('load',0,formula='source',exchange=1)
+            solo=state.get('single_edition',False)
+            source=self.send('load',0,formula='source',**({} if solo else {'exchange':1}))
+            if solo:source.pop('peer',None)
             payload=prepare(lab,state,source)
             result=self.send('commit',0,formula='freeze',**payload)
             if not result.get('done'):raise ValueError('Freeze failed')
@@ -349,6 +351,8 @@ class FormulaReview(Tournament):
             blob=response['roster']
         frozen=unpack(blob)
         if frozen['series']!=self.seq or frozen['engine']!=lab.sha:raise ValueError('Stale roster')
+        if state.get('single_edition') and frozen.get('exchange'):
+            raise ValueError('Cross-edition roster after launch')
         self.frozen=frozen
         self.old=frozen['old']
         self.ids={s:self.old[s]+self.fresh_ids for s in self.sp}

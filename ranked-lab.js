@@ -189,6 +189,12 @@ function display() {
     $("sample").textContent=num(r.builds)+" 組候選　·　共 "+num(r.new)+" 場　·　主配置驗證 "+num(r.matches)+" 場　·　替代剋星驗證 "+num(r.verification)+" 場";
   } else $("sample").textContent=stamp(r.as_of)+" 更新　·　"+r.builds+" 組候選　·　"+num(r.matches)+" 場交叉對戰　·　累積快取 "+
     num(r.cached)+" 場　·　"+(r.reviewed?"含每週克制複驗":"每日初篩");
+  if (data.unlocked && (r.rules===58 || r.fixed)) {
+    $("activity").hidden=false;
+    $("activity").className="";
+    $("activity").textContent=(r.rules===58?"四魚已停止測試":"跨版本比較已停止")+"　歷史報表"+
+      (modern?"　第 "+Number(r.series)+" 輪":"")+"　完成於 "+stamp(r.as_of);
+  }
   $("matrix").innerHTML=table(["我方",...fish.map(s=>names[s])],fish.map(s=>[names[s],...fish.map(t=>{
     if (s===t) return "—";
     const p=r.matrix[s][t].rate;
@@ -220,7 +226,8 @@ function render(d) {
   data=d;
   const current=d.unlocked?"0.6.0":"0.5.6";
   const selected=$("edition").value||current;
-  options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+(x.edition===current?" 現行":"")]),selected);
+  options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+
+    (x.edition===current?" 現行":d.unlocked && x.data.rules===58?" 歷史":"")]),selected);
   options($("day"),[["","最新"],...Array.from(new Set(d.history.map(x=>x.day)),day=>[day,day])],$("day").value);
   $("edition").onchange=display;
   $("group").onchange=metrics;
