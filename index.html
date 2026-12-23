@@ -192,7 +192,18 @@
     #report-filename:not([hidden]) { color:#b6c6d3; font-size:.875rem; overflow-wrap:anywhere; }
     #report-result:not(:empty),#inbox-status:not(:empty) { background:#172838; border-left:3px solid #65d2bf; padding:8px 10px; }
     #report-result:empty,#inbox-status:empty { display:none; }
-    #announcements-dialog { box-sizing:border-box; width:min(36rem,calc(100% - 24px)); max-height:86dvh; overflow:auto; color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px; padding:clamp(12px,4vw,24px); }
+    #announcements-dialog {
+      --notice-inset:clamp(12px,4vw,24px);
+      box-sizing:border-box; width:min(36rem,calc(100% - 24px)); max-height:86dvh;
+      overflow:auto; overscroll-behavior:contain; padding:0 var(--notice-inset) var(--notice-inset);
+      scroll-padding-top:calc(var(--notice-inset) + 44px + 8px);
+      color:#f5f0e6; background:#142a34; border:1px solid #52717a; border-radius:12px;
+    }
+    #announcements-dialog > header {
+      position:sticky; top:0; z-index:1; padding:var(--notice-inset) 0 8px;
+      background:inherit; box-shadow:0 1px #38515a;
+    }
+    #announcements-close { flex:none; }
     :is(#announcements-dialog,#report-inbox)::backdrop { background:#06121bc9; }
     :is(#announcements-dialog,#report-inbox) header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
     :is(#announcements-dialog,#report-inbox) h2, :is(#announcements-dialog,#report-inbox) h3 { margin:0; overflow-wrap:anywhere; }
@@ -226,7 +237,7 @@
     #entry-announcements[data-unread]::after { content:""; width:11px; height:11px; border-radius:50%; position:absolute; right:10px; top:8px; background:#ff8767; box-shadow:0 0 0 2px #102532; }
     #announcements-status:empty { display:none; }
     #announcements-status:not(:empty) { margin:10px 0; color:#ffcb94; }
-    #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { width:min(55rem,calc(100% - 24px)); max-height:92dvh; padding:clamp(14px,2vw,24px); }
+    #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { width:min(55rem,calc(100% - 24px)); max-height:92dvh; --notice-inset:clamp(14px,2vw,24px); }
     #announcement-editor { margin-top:14px; }
     #announcement-editor :is(label, select, input, textarea, .notice-detail) { min-width:0; max-width:100%; }
     #announcement-editor label { grid-template-columns:minmax(0,1fr); }
@@ -251,7 +262,7 @@
     .notice-languages { display:none; }
     @media (max-width:759px) {
       #announcements-dialog h2 { font-size:1.1rem; }
-      #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { padding:12px; width:calc(100% - 16px); max-height:96dvh; }
+      #announcements-dialog:has(:where(#announcement-editor):not([hidden])) { --notice-inset:12px; width:calc(100% - 16px); max-height:96dvh; }
       #announcement-editor { margin-top:8px; }
       #announcement-editor label { margin:7px 0; }
       #announcement-editor[data-language] .notice-languages { display:flex; gap:4px; margin-top:8px; border-bottom:1px solid #39596c; }
@@ -1155,7 +1166,7 @@
     <output aria-live="polite"></output><div class="social-content"></div>
   </dialog>
   <script src="./fishduel-social-d7f3f1a60fc56c44.js"></script>
-  <script type="module" src="./fishduel-cloud-3c7b50afda8db8cd.js"></script>
+  <script type="module" src="./fishduel-cloud-b62826785a059bd3.js"></script>
 </body>
 </html>
 
