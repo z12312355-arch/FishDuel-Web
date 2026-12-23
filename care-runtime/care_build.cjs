@@ -24,13 +24,16 @@ async function build() {
     if (!currentNames.valid || currentNames.fish[0]?.name !== "改名後的小浪🐟") throw new Error("Fish-name fixture failed.");
     const kingFixture = JSON.parse(await fs.readFile(path.join(__dirname,"king_draw_fixture.json"),"utf8"));
     for (const [seed, coins, proof] of [
-      [73497, 180, [0, 3, 4, 6, 0, 6, 6]],
+      [73497, 180, [0, 3, 4, 6, 0, 4, 4]],
       [73492, 300, [1, 3, 5, 7, 3, 7, 7]],
       [73500, 80, [0, 3, 5, 7, 0]],
-      [73491, 80, [1, 3, 4, 6, 3, 4]],
+      [73491, 80, [1, 2, 4, 6, 1, 4]],
       [73496, 300, [1, 3, 5, 6, 1, 5, 5]],
       [73494, 300, [0, 2, 5, 6, 2, 6, 6]],
       [73504, 80, [1, 3, 5, 6, 3, 5]],
+      [73507, 300, [0, 2, 5, 7, 2, 7, 2]],
+      [73499, 300, [0, 3, 5, 7, 0, 7, 0]],
+      [73505, 80, [0, 3, 4, 6, 3, 6]],
       [73501, 25, [1, 2, 5]],
     ]) {
       const draw = await calculate({...kingFixture,seed},{binary});
@@ -50,9 +53,13 @@ async function build() {
         [73496, 300, [1, 2, 4, 6, 2, 4, 2]],
         [73501, 25, [1, 2, 5]],
         [73494, 80, [1, 2, 5, 6, 2, 5]],
-        [73497, 180, [0, 3, 4, 6, 0, 6, 6]],
+        [73497, 180, [0, 3, 4, 6, 0, 4, 4]],
         [73511, 300, [1, 2, 5, 7, 1, 5, 5]],
         [73515, 80, [0, 3, 5, 7, 3]],
+        [73491, 80, [1, 2, 4, 6, 1, 4]],
+        [73507, 300, [0, 2, 5, 7, 2, 7, 2]],
+        [73499, 300, [0, 3, 5, 7, 0, 7, 0]],
+        [73505, 80, [0, 3, 4, 6, 3, 6]],
       ]) {
         const draw = await calculate({...kingFixture,seed},{binary:next});
         if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))

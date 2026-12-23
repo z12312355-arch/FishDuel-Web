@@ -19,8 +19,8 @@ GATE = 'https://myfishking.vercel.app/api/ranked-lab'
 BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
 SCHOOLS = ['common_goldfish', 'shark', 'sunfish', 'swordfish', 'electric_eel']
 ENGINES = {
-    58: ('0.5.6', 'f6f1f00776ebc4da222992d0722b1fa483addecc46092f9696132d281367bd77'),
-    59: ('0.6.0', '075325caca4d2fc18fb7c30a7c5306ac0e7ec267198e909a5d19c97872be9d93'),
+    58: ('0.5.6', '7fdd1d0b33883893c08a5835d210a68ce870756cf191e26e7cd289de3611353e'),
+    59: ('0.6.0', '3ba9162c292e0f53a5650f88aafe1fb45e780052b2623b320d58ac7ea2f7bab6'),
 }
 
 

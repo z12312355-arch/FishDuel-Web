@@ -12,7 +12,7 @@ module.exports=async function install(target) {
   });
   if(!response.ok)throw Error("Release file unavailable");
   const bytes=Buffer.from(await response.arrayBuffer());
-  if(createHash("sha256").update(bytes).digest("hex")!=="075325caca4d2fc18fb7c30a7c5306ac0e7ec267198e909a5d19c97872be9d93")
+  if(createHash("sha256").update(bytes).digest("hex")!=="3ba9162c292e0f53a5650f88aafe1fb45e780052b2623b320d58ac7ea2f7bab6")
     throw Error("Release file mismatch");
   await fs.writeFile(target,bytes,{mode:0o600});
 };
