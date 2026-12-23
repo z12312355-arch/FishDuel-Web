@@ -35,6 +35,8 @@ class Exchange:
         self.mine={}
         self.receipts=[]
         self.frozen=None
+        self.study_part=None
+        self.study_parts=[]
         self.until=None
 
     def upload(self,name,value):
@@ -98,6 +100,8 @@ class Exchange:
         if phase>=5:
             raise ValueError('Unknown phase')
         if op=='commit':
+            if phase==0 and self.study_part is not None:
+                d=dict(d,size_trial=self.study_part)
             self.mine[phase]=d
             self.upload(f'part-{phase}-{self.lane}',d)
             return {'done':True}
@@ -115,4 +119,6 @@ class Exchange:
             rows.append([lane,item['payload']])
             self.receipts.append(dict(phase=phase,lane=lane,plan=item['plan'],
                 digest=digest(item['payload'].encode()),simulated=item['simulated'],reused=item['reused']))
+        if phase==0 and self.lane==0:
+            self.study_parts=[part.get('size_trial') for part in parts]
         return dict(rows=rows,more=False)

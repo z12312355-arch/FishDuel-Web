@@ -13,6 +13,7 @@ import zlib
 from champions import Tournament, distinct, estimate, evaluate_pairs, incumbents
 from worker import encoded, key, digest, paired, rate
 import shared_pool
+import size_trial
 
 ARCHIVE = {58:'66c818f9cc66bea4dab4fdf40de10256d88324cebef59823aee987c05cf3aa52',
            59:'21f1ffbc39cd5c6ce84584da0729c63d8f06efe1575d6fd9168fe7784f8be874'}
@@ -319,9 +320,13 @@ def prepare(lab,state,source):
             rush=sum('committed_rush' in e['card']['skill_ids'] for e in entries),
             allocation=dict(collections.Counter(e['source'] for e in entries)))
     info['verified_catalog']=len(verified)
-    saved=pack(dict(verified=verified,counts=counts,recent=bank,engine=lab.sha))
-    frozen=pack(dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
-                     previous=source.get('previous'),seen=source.get('seen',[])))
+    mark,study=size_trial.prepare(lab,seq,cache,verified,bank)
+    saved=pack(dict(verified=verified,counts=counts,recent=bank,engine=lab.sha,size_trial=mark))
+    record=dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
+                previous=source.get('previous'),seen=source.get('seen',[]))
+    frozen=pack(dict(record,size_trial=study)) if study else pack(record)
+    if study and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
+        frozen=pack(record)
     if len(frozen)+len(saved)>2000000:raise ValueError('Archive exceeds transfer budget')
     print('Prepared formula roster',seq,info['generated'],info['witnesses'],info['unconfirmed'],
           'candidates, witnesses, withheld',flush=True)
@@ -366,6 +371,8 @@ class FormulaReview(Tournament):
         if len(lab.cards)!=len(lab.bank):raise ValueError('Duplicate competitor')
         self.precision_games=0
         self.precision=frozen['previous']
+        if frozen.get('size_trial'):
+            self.call.study_part=size_trial.run_optional(lab,frozen['size_trial'],lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -392,6 +399,8 @@ class FormulaReview(Tournament):
         report.update(search=self.frozen['info'],precision=self.precision,extra=self.precision_games)
         if self.fixed is not None:
             report['fixed']=self.fixed
+        if self.lane==0 and self.frozen.get('size_trial'):
+            size_trial.finish(self.frozen['size_trial'],self.call,report)
         return report
 
     def precision_plan(self,picks):

@@ -54,15 +54,17 @@ class Lab:
   self.bank={(s,v):json.loads(obj)for s,v,obj in self.db.execute('select species,variant,build from bank where pack=?',(self.sha,))}
   self.bank={k:x for k,x in self.bank.items() if k[0]!='common_goldfish' or x.get('shape') and x.get('fin')}
   self.cards={key(x['card']):x['card'] for x in self.bank.values()}
- def run_engine(self,jobs,script='batch.gd'):
-  if script not in ('batch.gd','formula.gd'):raise ValueError('Unknown offline script')
+ def run_engine(self,jobs,script='batch.gd',budget=None):
+  if script not in ('batch.gd','formula.gd','size_trial.gd'):raise ValueError('Unknown offline script')
+  timeout=60+len(jobs)*15
+  if budget is not None:timeout=min(timeout,budget)
   with tempfile.TemporaryDirectory(dir=self.work)as folder:
    q=Path(folder);inp=q/'batch.json';out=q/'result.jsonl';save(inp,jobs)
    cmd=[self.cfg['godot'],'--headless','--path',str(q),'--main-pack',str(self.engine),'--log-file',str(q/'godot.log'),'-s',str(HERE/script),'--',str(inp),str(out)]
    env={k:v for k,v in os.environ.items() if k.upper() in ['PATH','SYSTEMROOT','TEMP','TMP','WINDIR']}
    env.update(APPDATA=folder,LOCALAPPDATA=folder,HOME=folder,XDG_DATA_HOME=folder)
    flags=(subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)if os.name=='nt'else 0
-   r=run_until(cmd,cwd=q,env=env,capture_output=True,creationflags=flags,timeout=60+len(jobs)*15,
+   r=run_until(cmd,cwd=q,env=env,capture_output=True,creationflags=flags,timeout=timeout,
                until=self.cfg.get('dual_until'))
    if r.returncode or b'SCRIPT ERROR' in r.stdout+r.stderr:raise RuntimeError((r.stdout+r.stderr)[-750:].decode(errors='replace'))
    result=[json.loads(line)for line in out.read_text('utf8').splitlines()]
