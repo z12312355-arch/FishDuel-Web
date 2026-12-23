@@ -24,13 +24,14 @@ async function build() {
     if (!currentNames.valid || currentNames.fish[0]?.name !== "改名後的小浪🐟") throw new Error("Fish-name fixture failed.");
     const kingFixture = JSON.parse(await fs.readFile(path.join(__dirname,"king_draw_fixture.json"),"utf8"));
     for (const [seed, coins, proof] of [
-      [73497, 180, [0, 2, 5, 6, 0, 5, 5]],
-      [73492, 180, [1, 3, 5, 7, 3, 7, 3]],
+      [73497, 180, [0, 3, 4, 6, 0, 6, 6]],
+      [73492, 300, [1, 3, 5, 7, 3, 7, 7]],
       [73500, 80, [0, 3, 5, 7, 0]],
-      [73491, 25, [1, 3, 4, 7]],
-      [73496, 80, [0, 2, 5, 7, 0, 7]],
-      [73494, 300, [1, 2, 5, 6, 2, 6, 6]],
-      [73504, 80, [1, 2, 5, 6, 1, 5]],
+      [73491, 80, [1, 3, 4, 6, 3, 4]],
+      [73496, 300, [1, 3, 5, 6, 1, 5, 5]],
+      [73494, 300, [0, 2, 5, 6, 2, 6, 6]],
+      [73504, 80, [1, 3, 5, 6, 3, 5]],
+      [73501, 25, [1, 2, 5]],
     ]) {
       const draw = await calculate({...kingFixture,seed},{binary});
       if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
@@ -44,14 +45,14 @@ async function build() {
       await fs.copyFile(binary,next);
       await fs.copyFile(pack,next+".pck");
       for (const [seed, coins, proof] of [
-        [73500, 25, [0, 3]],
-        [73492, 180, [0, 2, 4, 7, 0, 7, 0]],
-        [73496, 80, [1, 2, 5, 7, 1]],
-        [73501, 80, [1, 2, 4, 6, 1, 6]],
+        [73500, 25, [1, 3]],
+        [73492, 80, [1, 3, 4, 7, 1, 4]],
+        [73496, 300, [1, 2, 4, 6, 2, 4, 2]],
+        [73501, 25, [1, 2, 5]],
         [73494, 80, [1, 2, 5, 6, 2, 5]],
-        [73497, 180, [0, 2, 5, 6, 0, 5, 5]],
-        [73511, 80, [1, 2, 5, 6, 2, 6]],
-        [73515, 300, [0, 3, 5, 6, 0, 6, 0]],
+        [73497, 180, [0, 3, 4, 6, 0, 6, 6]],
+        [73511, 300, [1, 2, 5, 7, 1, 5, 5]],
+        [73515, 80, [0, 3, 5, 7, 3]],
       ]) {
         const draw = await calculate({...kingFixture,seed},{binary:next});
         if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
