@@ -28,6 +28,32 @@ def open_referee(target,expected):
     node('seal',['open',expected,target,Path('.lab-sealed')/'referee.bin'])
 
 
+def read_inputs(engine,filename):
+    if not filename or not Path(filename).is_file():
+        return None
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            plain=Path(tmp)/'source.json'
+            node('inputs',['open',engine,plain,filename])
+            if plain.is_file():
+                data=json.loads(plain.read_bytes())
+                if isinstance(data,list) and len(data)==2 and all(isinstance(v,str) and v for v in data):
+                    return data
+    except (OSError,ValueError,RuntimeError,subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def write_inputs(engine,filename,base,cache):
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            plain=Path(tmp)/'source.json'
+            plain.write_bytes(encoded([base,cache]).encode())
+            node('inputs',['seal',engine,plain,filename])
+    except (OSError,RuntimeError,subprocess.TimeoutExpired):
+        print('Input cache unavailable. Next round will request fresh data.')
+
+
 class Exchange:
     def __init__(self,rules,engine,lane,batch,remote):
         self.rules,self.engine,self.lane,self.batch,self.remote=rules,engine,lane,batch,remote
@@ -38,6 +64,8 @@ class Exchange:
         self.study_part=None
         self.study_parts=[]
         self.until=None
+        self.input_file=os.environ.get('LAB_INPUT_CACHE') if lane==0 else None
+        self.base=None
 
     def upload(self,name,value):
         with tempfile.TemporaryDirectory() as scratch:
@@ -79,7 +107,20 @@ class Exchange:
             raise ValueError('Inconsistent worker identity')
         mode=d.get('formula')
         if mode=='source' and op=='load' and self.lane==0:
-            return self.request(op,d)
+            saved=read_inputs(self.engine,self.input_file)
+            query=dict(d)
+            if saved:
+                query['input_hash']=digest((':'.join(saved)).encode())
+            source=self.request(op,query)
+            if source.get('reuse_inputs') is True:
+                if not saved:
+                    raise ValueError('Unverified input reuse')
+                source=dict(source,base=saved[0],cache=saved[1])
+                print('Approved input cache hit. Reused bytes:',sum(map(len,saved)),flush=True)
+            elif self.input_file:
+                print('Fresh formula inputs received.',flush=True)
+            self.base=source.get('base')
+            return source
         if mode=='freeze' and op=='commit' and self.lane==0:
             self.frozen=dict(roster=d['roster'],cache=d['cache'])
             self.upload('roster',dict(roster=d['roster'],state=self.current))
@@ -96,7 +137,10 @@ class Exchange:
             packet['report']=dict(d['report'],transport='sealed-v1')
             if len(encoded(packet).encode())>2350000:
                 raise ValueError('Oversized final report')
-            return self.request(op,packet)
+            result=self.request(op,packet)
+            if result.get('done') and self.input_file and self.base and not result.get('skip'):
+                write_inputs(self.engine,self.input_file,self.base,self.frozen['cache'])
+            return result
         if phase>=5:
             raise ValueError('Unknown phase')
         if op=='commit':

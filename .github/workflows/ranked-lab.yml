@@ -188,12 +188,29 @@ jobs:
       - name: Install locked GitHub artifact client
         working-directory: ranked-worker/exchange
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Restore this edition's sealed inputs
+        if: matrix.lane == 0
+        continue-on-error: true
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/inputs.bin
+          key: formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-
       - name: Run balance review
         uses: ./ranked-worker/exchange
         env:
           TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
           LANE: ${{ matrix.lane }}
           LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
+          LAB_INPUT_CACHE: ${{ matrix.lane == 0 && '.lab-sealed/inputs.bin' || '' }}
+      - name: Save encrypted coordinator inputs
+        if: matrix.lane == 0 && success()
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/inputs.bin
+          key: formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
   failure-status:
     needs: [plan, referee, review]
     if: >-
