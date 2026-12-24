@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
-const names = {common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚",swordfish:"劍魚",electric_eel:"電鰻"};
+const baseNames = {common_goldfish:"金魚",shark:"鯊魚",sunfish:"翻車魚",swordfish:"劍魚",electric_eel:"電鰻"};
+let names=baseNames;
 const lanes = ["領先配置","均衡育成","替代流派","新配置"];
 const statuses = {weak:"疑似過弱",strong:"未找到克制",watch:"持續觀察",sample:"樣本不足",ok:"已找到克制"};
 // Do not round a decisive value (for example 50.049%) onto its threshold.
@@ -97,7 +98,7 @@ function challengeDetails(r,fish) {
     $("proof-builds").hidden=!proof;
     $("proof-info").textContent="首輪先建立可重現的配置庫。下輪開始每天挑選新問題，使用獨立種子複驗。";
     if (proof) {
-      $("proof-info").textContent=proof.day+"　第 "+Number(proof.series)+" 輪　"+num(proof.games)+" 場。兩版每天合計最多四題，當批同時涵蓋率目標 95%。以下只適用於當時的配置。";
+      $("proof-info").textContent=proof.day+"　第 "+Number(proof.series)+" 輪　"+num(proof.games)+" 場。每組每天最多兩題，當批同時涵蓋率目標 95%。以下只適用於當時的配置。";
       const person=x=>names[x.species]+" #"+Number(x.variant);
       const verdict={weak:"上界低於 40%",above:"下界高於 40%",watch:"仍跨過 40%",counter:"有效克制",unconfirmed:"未確認克制"};
       $("proof-rows").innerHTML=table(["驗證項目","受測配置","對手","勝率","區間","場次","結論"],
@@ -170,7 +171,13 @@ function display() {
   report=data.reports.find(x=>x.edition===$("edition").value)?.data;
   $("report").hidden=!report;
   if (!report) { $("sample").textContent="目前沒有這個日期以前的模擬報表。";return; }
-  const r=report, fish=Object.keys(names).filter(s=>r.summary[s]);
+  const r=report;
+  names=baseNames;
+  if (r.rules===60 && r.ed==='trial-c' && /^[a-z][a-z_]{1,39}$/.test(r.trial?.id) &&
+      /^[\u3400-\u9fff]{1,12}$/.test(r.trial?.label) && Object.hasOwn(r.summary,r.trial.id)) {
+    names={...baseNames,[r.trial.id]:r.trial.label};
+  }
+  const fish=Object.keys(names).filter(s=>r.summary[s]);
   const modern=r.method==="champions-v1";
   challengeDetails(r,fish);
   const last=activity?.jobs.find(x=>x.rules===r.rules);
@@ -226,9 +233,9 @@ function streamProgress(health, unlocked) {
   const box=$("streams");
   box.replaceChildren();
   for (const item of health?.streams ?? []) {
-    if (item.rules!==59 && (item.rules!==58 || unlocked)) continue;
+    if (item.rules!==59 && item.rules!==60 && (item.rules!==58 || unlocked)) continue;
     const line=document.createElement("p");
-    const name=item.rules===58?"四魚":"五魚";
+    const name=item.rules===60?"六魚 C（獨立測試）":item.rules===58?"四魚":"五魚";
     const state=!health.enabled?"已暫停":item.running?"第 "+item.running+" 輪測試中":"等待下一輪";
     const last=item.last_completed?"上次完成第 "+item.last_series+" 輪（"+stamp(item.last_completed)+"）":"本版尚未完成整輪";
     const warning=item.failures>=2;
@@ -243,7 +250,7 @@ function render(d) {
   streamProgress(activity,d.unlocked);
   const current=d.unlocked?"0.6.0":"0.5.6";
   const selected=$("edition").value||current;
-  options($("edition"),d.reports.map(x=>[x.edition,"v"+x.edition+
+  options($("edition"),d.reports.map(x=>[x.edition,x.edition==="trial-c"?"六魚 C（僅測試）":"v"+x.edition+
     (x.edition===current?" 現行":d.unlocked && x.data.rules===58?" 歷史":"")]),selected);
   options($("day"),[["","最新"],...Array.from(new Set(d.history.map(x=>x.day)),day=>[day,day])],$("day").value);
   $("edition").onchange=display;

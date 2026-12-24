@@ -26,7 +26,7 @@ func initial(r: Dictionary) -> FishData:
 		if f.unique_id != r.fish_id or f.inherited_tail != int(r.tail):
 			return null
 	else:
-		f = Trade.pond_fish(Trade.Rules.PREMIUM if int(r.species) == 4 else "pond_premium_v3", int(r.catch))
+		f = Trade.pond_fish(Trade.Rules.PREMIUM if int(r.species) == 5 else ("pond_premium_v4" if int(r.species) == 4 else "pond_premium_v3"), int(r.catch))
 		if f == null:
 			return null
 		f.unique_id = r.fish_id

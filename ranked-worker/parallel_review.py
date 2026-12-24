@@ -13,7 +13,7 @@ MIN_VARIANTS = 45  # covers 5 training paths x all 9 goldfish shape/tail pairs
 
 class Review:
     def __init__(self, lab, lane, batch, call, encode, restore, replicate=False):
-        if (lab.rules, len(lab.species)) not in ((58,4), (59,5)) or lane not in range(LANES):
+        if (lab.rules, len(lab.species)) not in ((58,4), (59,5), (60,6)) or lane not in range(LANES):
             raise ValueError('Invalid review worker')
         self.shift = 10000 if replicate else 0
         self.first = MIN_VARIANTS if replicate else 0
@@ -111,8 +111,8 @@ class Review:
             return self.pairs[frozenset((lab.cards[a]['species'],lab.cards[b]['species']))]
         # Each main matrix pair remains together. Distribute confirmations
         # evenly because several counter picks can target the same species.
-        if lab.rules == 58 or getattr(self, 'balanced', False):
-            # Six pairs share ten workers. Keep each seed and its mirror together.
+        if lab.rules in (58,60) or getattr(self, 'balanced', False):
+            # Distribute non-ten-pair groups evenly. Keep each seed and its mirror together.
             tasks = [k for i,k in enumerate(plan) if (i // 2) % LANES == self.lane]
         else:
             tasks = [k for i,k in enumerate(plan)

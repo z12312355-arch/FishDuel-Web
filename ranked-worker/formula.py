@@ -16,7 +16,8 @@ import shared_pool
 import size_trial
 import bite_trial
 
-ARCHIVE = {58:'66c818f9cc66bea4dab4fdf40de10256d88324cebef59823aee987c05cf3aa52',
+ARCHIVE = {60:'9b8451466c0022dc3b316e324eca077e8ba3fb32f57b7768c8a0216b1ada98db',
+           58:'66c818f9cc66bea4dab4fdf40de10256d88324cebef59823aee987c05cf3aa52',
            59:'21f1ffbc39cd5c6ce84584da0729c63d8f06efe1575d6fd9168fe7784f8be874'}
 BUILDS = 45
 QUOTAS = (18, 14, 13)
@@ -191,6 +192,8 @@ def matches_recipe(index,entry,proposal,row):
 
 
 def prepare(lab,state,source):
+    if lab.rules==60 and source.get('peer') is not None:
+        raise ValueError('Trial must not import peer data')
     seq=state['series']
     archive=unpack(source['base'],ARCHIVE[lab.rules])
     cache=unpack(source['cache']) if source.get('cache') else {}

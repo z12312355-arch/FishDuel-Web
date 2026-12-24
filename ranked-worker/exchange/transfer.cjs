@@ -65,7 +65,7 @@ async function transfer(client,dir,action,keys,scope,wait=sleep){
 }
 async function main(){
   const [dir,action,scope,...keys]=process.argv.slice(2);
-  check(/^\d{1,20}-\d{1,6}-5[89]$/.test(scope) && keys.length>0 && keys.length<=10);
+  check(/^\d{1,20}-\d{1,6}-(?:58|59|60)$/.test(scope) && keys.length>0 && keys.length<=10);
   check(keys.every(x=>/^(roster|part-[0-4]-[0-9])$/.test(x)));
   const {DefaultArtifactClient}=await import('@actions/artifact');
   await transfer(new DefaultArtifactClient(),dir,action,keys,scope);

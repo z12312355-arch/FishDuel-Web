@@ -1,5 +1,5 @@
 name: Ranked balance simulation
-run-name: ${{ inputs.continuous && (inputs.four && 'Balance 58' || 'Balance 59') || 'Balance maintenance' }}
+run-name: ${{ inputs.continuous && (inputs.trial && 'Balance 60' || inputs.four && 'Balance 58' || 'Balance 59') || 'Balance maintenance' }}
 on:
   push:
     branches: [main]
@@ -14,6 +14,10 @@ on:
     - cron: '47 * * * *'
   workflow_dispatch:
     inputs:
+      trial:
+        type: boolean
+        description: Run the separate admin-only trial stream
+        default: false
       full:
         type: boolean
         description: Run a full review on ten workers without ranked games
@@ -36,7 +40,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ (inputs.full || inputs.continuous) && (inputs.four && 'fishduel-review-58' || 'fishduel-review-59') || inputs.daily && 'fishduel-review-daily' || 'fishduel-ranked-lab' }}
+  group: ${{ inputs.trial && 'fishduel-review-60' || (inputs.full || inputs.continuous) && (inputs.four && 'fishduel-review-58' || 'fishduel-review-59') || inputs.daily && 'fishduel-review-daily' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
@@ -45,10 +49,11 @@ jobs:
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
       github.ref == 'refs/heads/main' && github.event_name != 'push' &&
+      (!inputs.trial || (inputs.continuous && !inputs.four && !inputs.full && !inputs.daily && needs.plan.outputs.task == 'review')) &&
       (needs.plan.outputs.task == 'review' || (inputs.full && !inputs.four) ||
        (github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous))
     concurrency:
-      group: fishduel-referee-warm
+      group: ${{ inputs.trial && 'fishduel-trial-warm' || 'fishduel-referee-warm' }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -64,7 +69,7 @@ jobs:
       - id: version
         name: Pin the private engine
         working-directory: ranked-worker
-        run: python3 -B -c "from server_worker import ENGINES; print('cache_key=referee-sealed-v1-'+ENGINES[59][1])" >> "$GITHUB_OUTPUT"
+        run: python3 -B -c "from server_worker import ENGINES; print('cache_key=referee-sealed-v1-'+ENGINES[${{ inputs.trial && '60' || '59' }}][1])" >> "$GITHUB_OUTPUT"
       - name: Check sealed referee availability
         id: lookup
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
@@ -76,7 +81,7 @@ jobs:
         if: steps.lookup.outputs.cache-hit != 'true'
         env:
           LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
-        run: python3 -B -X utf8 ranked-worker/server_worker.py warm
+        run: python3 -B -X utf8 ranked-worker/server_worker.py warm ${{ inputs.trial && '60' || '59' }}
       - name: Save only authenticated ciphertext
         if: steps.lookup.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
@@ -85,7 +90,7 @@ jobs:
           key: ${{ steps.version.outputs.cache_key }}
   sample:
     needs: referee
-    if: always() && !cancelled() && needs.referee.result == 'success' && github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
+    if: always() && !cancelled() && !inputs.trial && needs.referee.result == 'success' && github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' && github.event.schedule != '47 * * * *' && !inputs.full && !inputs.daily && !inputs.continuous && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -126,6 +131,7 @@ jobs:
   plan:
     if: >-
       github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main' &&
+      (!inputs.trial || (inputs.continuous && !inputs.four && !inputs.daily && vars.BALANCE_TRIAL_ENABLED == 'true')) &&
       !inputs.full && (inputs.daily || (inputs.continuous && vars.BALANCE_PAUSED != 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -140,11 +146,12 @@ jobs:
             /ranked-worker/
       - name: Check this edition and production load
         id: next
-        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }} ${{ inputs.four && '58' || '59' }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }} ${{ inputs.trial && '60' || inputs.four && '58' || '59' }}
   review:
     needs: [plan, referee]
     if: >-
       always() && !cancelled() && github.repository == 'z12312355-arch/FishDuel-Web' &&
+      (!inputs.trial || (inputs.continuous && !inputs.four && !inputs.full && !inputs.daily && needs.plan.outputs.task == 'review')) &&
       github.ref == 'refs/heads/main' && (needs.referee.result == 'success' ||
       (inputs.full && inputs.four) || needs.plan.outputs.task == 'review4') &&
       (inputs.full || (needs.plan.result == 'success' &&
@@ -194,13 +201,13 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: .lab-sealed/inputs.bin
-          key: formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: formula-sealed-v1-${{ inputs.trial && '60' || (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-
+            formula-sealed-v1-${{ inputs.trial && '60' || (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-
       - name: Run balance review
         uses: ./ranked-worker/exchange
         env:
-          TASK: ${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
+          TASK: ${{ inputs.trial && 'trial' || (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && 'review4' || 'review' }}
           LANE: ${{ matrix.lane }}
           LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
           LAB_INPUT_CACHE: ${{ matrix.lane == 0 && '.lab-sealed/inputs.bin' || '' }}
@@ -210,7 +217,7 @@ jobs:
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: .lab-sealed/inputs.bin
-          key: formula-sealed-v1-${{ (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: formula-sealed-v1-${{ inputs.trial && '60' || (inputs.full && inputs.four || needs.plan.outputs.task == 'review4') && '58' || '59' }}-${{ github.run_id }}-${{ github.run_attempt }}
   failure-status:
     needs: [plan, referee, review]
     if: >-
@@ -227,7 +234,7 @@ jobs:
           sparse-checkout: |
             /ranked-worker/
       - name: Record the failed attempt for this edition
-        run: python3 -B -X utf8 ranked-worker/server_worker.py failure ${{ inputs.four && '58' || '59' }}
+        run: python3 -B -X utf8 ranked-worker/server_worker.py failure ${{ inputs.trial && '60' || inputs.four && '58' || '59' }}
   successor:
     needs: [plan, referee, review]
     if: >-
@@ -246,6 +253,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
+          TRIAL: ${{ inputs.trial && 'true' || 'false' }}
+          TRIAL_ENABLED: ${{ vars.BALANCE_TRIAL_ENABLED }}
           FOUR: ${{ inputs.four && 'true' || 'false' }}
           PLAN_RESULT: ${{ needs.plan.result }}
           REFEREE_RESULT: ${{ needs.referee.result }}
@@ -254,7 +263,7 @@ jobs:
         run: |
           set -euo pipefail
           enqueue() {
-            gh workflow run ranked-lab.yml -R "$REPO" --ref main -f continuous=true -f four="$1"
+            gh workflow run ranked-lab.yml -R "$REPO" --ref main -f continuous=true -f four="$1" -f trial="${2:-false}"
           }
           if [[ "$EVENT" != workflow_dispatch ]]; then
             # Repair only missing queues. A maintenance run never plays games.
@@ -265,6 +274,9 @@ jobs:
               version=$(curl -fsS --max-time 8 https://myfishking.vercel.app/api/game-content | jq -r '.version')
               if [[ "$version" == 0.5.0 ]]; then enqueue true || failed=1; fi
             fi
+            if [[ "$TRIAL_ENABLED" == true ]] && ! grep -Fxq 'Balance 60' <<<"$active"; then
+              enqueue false true || failed=1
+            fi
             exit "$failed"
           fi
           if [[ "$PLAN_RESULT" != success || "$REFEREE_RESULT" == failure || "$REVIEW_RESULT" == failure ]]; then
@@ -274,4 +286,5 @@ jobs:
           elif [[ "$REVIEW_RESULT" != success ]]; then
             exit 0
           fi
-          enqueue "$FOUR"
+          if [[ "$TRIAL" == true && "$TRIAL_ENABLED" != true ]]; then exit 0; fi
+          enqueue "$FOUR" "$TRIAL"

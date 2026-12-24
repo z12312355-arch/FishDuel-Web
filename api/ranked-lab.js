@@ -108,13 +108,15 @@ module.exports=async function handler(req,res) {
     if (!await trustedJob(req.headers.authorization,tournament)) return res.status(403).end();
   } catch {return res.status(403).end();}
   const {rules,op,data}=req.body||{};
-  if (![58,59].includes(rules)||!['state','load','commit'].includes(op)||
+  if (![58,59,60].includes(rules)||!['state','load','commit'].includes(op)||
       !data||typeof data!=='object'||Array.isArray(data)||Buffer.byteLength(JSON.stringify(data))>2400000)
     return res.status(400).end();
   try {
     const result=await internal('/rest/v1/rpc/fishduel_lab_job',{p_op:op,p_rules:rules,p_data:data});
-    if (op==='state' && rules===59 && data.cached!==true && !result.skip && !result.done) {
-      const file=process.env.FISHDUEL_PRIVATE_REFEREE;
+    if (op==='state' && (rules===59 || (rules===60 && data.cache_seed===result.engine)) &&
+        data.cached!==true && !result.skip && !result.done) {
+      if (rules===60 && !/^[0-9a-f]{64}$/.test(result.engine)) throw Error('unverified trial');
+      const file=rules===60 ? 'fishduel-release/engine-'+result.engine.slice(0,16)+'.pck' : process.env.FISHDUEL_PRIVATE_REFEREE;
       if (!/^[\w-]+\/[\w-]+\.pck$/.test(file)) throw Error('configuration');
       const link=await internal('/storage/v1/object/sign/'+file,{expiresIn:180});
       if(typeof link.signedURL!=='string'||!link.signedURL.startsWith('/object/sign/'+file+'?'))

@@ -19,6 +19,7 @@ GATE = 'https://myfishking.vercel.app/api/ranked-lab'
 BUCKET_HOST = 'cpxfavsrpawykhghsydo.supabase.co'
 SCHOOLS = ['common_goldfish', 'shark', 'sunfish', 'swordfish', 'electric_eel']
 ENGINES = {
+    60: ('trial-c', '14f68406a4c66e38405440b23ce49e4d2795690f0cd83253152189d04b046ac9'),
     58: ('0.5.6', '0ec0f013ee39397caf1984985dc6b92b1cf42e1965b62ac82a30e55ac0911f34'),
     59: ('0.6.0', '9021374df790fd653bc224871ab75fbfbe275823c90f11a2a1b7491f388e9c15'),
 }
@@ -213,12 +214,13 @@ def plan():
     return ''
 
 
-def warm():
+def warm(rules=59):
     # Called only by the serialized preflight, never by the ten readers.
     from private_exchange import node
     from worker import digest
-    expected=ENGINES[59][1]
-    state=rpc(59,'state',dict(cache_seed=expected,continuous=True))
+    if rules not in (59,60):raise ValueError('Not private')
+    expected=ENGINES[rules][1]
+    state=rpc(rules,'state',dict(cache_seed=expected,continuous=True))
     if state.get('done') or state.get('skip') or state.get('engine')!=expected:
         raise RuntimeError('Cache warming deferred')
     link=state.pop('url')
@@ -235,7 +237,24 @@ def warm():
     print('One authorized referee download sealed for reuse.')
 
 
+def roster_for(rules,state):
+    if rules!=60:
+        return SCHOOLS[:4 if rules==58 else 5]
+    import formula
+    import re
+    extra=state['trial_species']
+    points=state['trial_base']
+    if (not state.get('single_edition') or state.get('dual_until') is not None
+            or not re.fullmatch('[a-z][a-z_]{1,39}',extra) or extra in SCHOOLS
+            or len(points)!=4 or any(type(v)!=int or not 5<=v<=115 for v in points) or sum(points)!=200):
+        raise ValueError('Invalid isolated roster')
+    formula.BASE[5:]=[points]
+    return SCHOOLS+[extra]
+
+
 def run(rules, lane=None):
+    if rules==60 and lane is None:
+        raise ValueError('No hourly samples or sparring in the trial')
     from private_exchange import Exchange,open_referee
     version, expected = ENGINES[rules]
     parallel = lane is not None
@@ -258,13 +277,13 @@ def run(rules, lane=None):
         raise ValueError('Unverified engine')
     with tempfile.TemporaryDirectory() as tmp:
         pack = Path('care-runtime/referee.pck').resolve()
-        if rules == 59:
+        if rules in (59,60):
             pack = Path(tmp) / 'referee.pck'
             open_referee(pack,expected)
             print('Authenticated referee cache hit. Origin downloads: 0',flush=True)
         cfg = dict(godot=os.environ['LAB_GODOT'], store=tmp, epoch='2026-12-22', dual_until=state.get('dual_until'),
                    packs={version: dict(path=str(pack), rules=rules, sha=expected,
-                                        species=SCHOOLS[:4 if rules == 58 else 5])})
+                                        species=roster_for(rules,state))})
         lab = Lab(cfg, version, workers=4 if parallel else 2)
         try:
             if parallel:
@@ -288,7 +307,9 @@ if __name__ == '__main__':
         elif sys.argv[1] == 'failure':
             record_failure(int(sys.argv[2]))
         elif sys.argv[1] == 'warm':
-            warm()
+            warm(int(sys.argv[2]) if len(sys.argv)>2 else 59)
+        elif sys.argv[1]=='trial':
+            run(60, int(sys.argv[2]))
         elif sys.argv[1] in ('review', 'review4'):
             run(58 if sys.argv[1] == 'review4' else 59, int(sys.argv[2]))
         else:
