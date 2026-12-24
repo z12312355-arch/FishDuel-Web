@@ -74,6 +74,7 @@ async function build() {
     if (name !== path.basename(name)) throw new Error("Invalid public asset.");
     await fs.copyFile(name,path.join("public",name));
   }
+  if (process.env.FISHDUEL_PRIVATE_PACK) await require("./stage_game.cjs")("public");
   require("./stamp_release.cjs")("public", process.env.FISHDUEL_PRIVATE_PACK);
 }
 build().catch(error=>{

@@ -1,6 +1,6 @@
 "use strict";
-// Serve as /api/game-content. The next .pck lives exclusively in a private
-// bucket. The release decision is made by the very same RPC as the ponds.
+// Both the static game and its signed fallback use the same release RPC as the ponds.
+const delivery = require("./game_delivery.cjs");
 async function request(path, key, body) {
   const origin = process.env.SUPABASE_URL;
   if (!origin || !key) throw Error('Missing content configuration');
@@ -27,10 +27,15 @@ module.exports = async function gameContent(req, res) {
     const {SUPABASE_URL:origin,FISHDUEL_PRIVATE_PACK:object,
       SUPABASE_SERVICE_ROLE_KEY:service} = process.env;
     const version = await currentVersion();
-    const pack = new URL(req.url,"https://local.invalid").searchParams.get("pack");
+    const params = new URL(req.url,"https://local.invalid").searchParams;
+    const pack = params.get("pack");
     if (pack === null) return res.status(200).json({version});
     if (version !== "0.6.0" || pack !== version) return res.status(404).end();
     if (!service || !/^[\w-]+\/[\w-]+\.pck$/.test(object)) throw Error("Pack unavailable");
+    if (params.has("delivery")) {
+      if (params.get("delivery") !== "static-v1") return res.status(404).end();
+      return res.status(200).json(delivery(object,service));
+    }
     const signed = await request("/storage/v1/object/sign/"+object,service,{expiresIn:300});
     const relative = signed.signedURL;
     if (typeof relative !== "string" || !relative.startsWith("/object/sign/"+object+"?"))
