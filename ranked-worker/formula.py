@@ -14,6 +14,7 @@ from champions import Tournament, distinct, estimate, evaluate_pairs, incumbents
 from worker import encoded, key, digest, paired, rate
 import shared_pool
 import size_trial
+import bite_trial
 
 ARCHIVE = {58:'66c818f9cc66bea4dab4fdf40de10256d88324cebef59823aee987c05cf3aa52',
            59:'21f1ffbc39cd5c6ce84584da0729c63d8f06efe1575d6fd9168fe7784f8be874'}
@@ -321,11 +322,17 @@ def prepare(lab,state,source):
             allocation=dict(collections.Counter(e['source'] for e in entries)))
     info['verified_catalog']=len(verified)
     mark,study=size_trial.prepare(lab,seq,cache,verified,bank)
-    saved=pack(dict(verified=verified,counts=counts,recent=bank,engine=lab.sha,size_trial=mark))
+    state=dict(verified=verified,counts=counts,recent=bank,engine=lab.sha,size_trial=mark)
+    bite=None
+    if not study:
+        marker,bite=bite_trial.prepare(lab,seq,cache,verified,bank)
+        if marker is not None:state['bite_trial']=marker
+    saved=pack(state)
     record=dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
                 previous=source.get('previous'),seen=source.get('seen',[]))
     frozen=pack(dict(record,size_trial=study)) if study else pack(record)
-    if study and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
+    if bite:frozen=pack(dict(record,bite_trial=bite))
+    if (study or bite) and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
         frozen=pack(record)
     if len(frozen)+len(saved)>2000000:raise ValueError('Archive exceeds transfer budget')
     print('Prepared formula roster',seq,info['generated'],info['witnesses'],info['unconfirmed'],
@@ -373,6 +380,8 @@ class FormulaReview(Tournament):
         self.precision=frozen['previous']
         if frozen.get('size_trial'):
             self.call.study_part=size_trial.run_optional(lab,frozen['size_trial'],lane)
+        elif frozen.get('bite_trial'):
+            self.call.study_part=bite_trial.run_optional(lab,frozen['bite_trial'],lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -401,6 +410,8 @@ class FormulaReview(Tournament):
             report['fixed']=self.fixed
         if self.lane==0 and self.frozen.get('size_trial'):
             size_trial.finish(self.frozen['size_trial'],self.call,report)
+        elif self.lane==0 and self.frozen.get('bite_trial'):
+            bite_trial.finish(self.frozen['bite_trial'],self.call,report)
         return report
 
     def precision_plan(self,picks):
