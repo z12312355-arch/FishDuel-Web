@@ -1,0 +1,33 @@
+name: Keep published player packs
+on: status
+
+permissions: {}
+
+jobs:
+  retain:
+    if: >-
+      github.repository == 'z12312355-arch/FishDuel-Web' &&
+      github.ref == 'refs/heads/main' && github.event.sha == github.sha &&
+      github.event.context == 'Vercel' && github.event.state == 'success' &&
+      github.event.sender.login == 'vercel[bot]' &&
+      startsWith(github.event.target_url, 'https://vercel.com/z12312355-arch/fishduel/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    concurrency:
+      group: player-pack-retention
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /index.html
+            /care-runtime/site-files.json
+            /release/
+      - name: Check release and rollback rules
+        run: node --test release/player-packs.test.cjs
+      - name: Reconcile the successfully published game
+        run: node release/player-packs.cjs confirm

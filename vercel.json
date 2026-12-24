@@ -76,5 +76,5 @@
     }
   },
   "outputDirectory": "public",
-  "buildCommand": "node care-runtime/care_build.cjs"
+  "buildCommand": "node release/player-packs.cjs build && node care-runtime/care_build.cjs"
 }
