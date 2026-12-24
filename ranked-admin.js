@@ -416,7 +416,7 @@ async function start() {
       for (const id of ["visible_players","visible_guests","guest_day","guest_actions","free_players","free_matches"]) $(id).textContent=number.format(d[id] || 0);
       $("overview-unsaved").textContent=number.format(a.unsaved)+" 個一般玩家尚無雲端存檔";
       $("overview-solo-week").textContent="一般玩家共 "+number.format(s.week)+" 次參賽";
-      $("overview-accounts").textContent=`全部註冊帳號 ${number.format(a.registered)} · 一般玩家 ${number.format(a.players)} · 管理員 ${number.format(a.admins)} · 測試帳號 ${number.format(a.tests)} · 內部帳號 ${number.format(a.internal)}。帳號數不等同實際人數。`;
+      $("overview-accounts").textContent=`全部註冊帳號 ${number.format(a.registered)} · 一般玩家 ${number.format(a.players)} · AI 陪練 ${number.format(a.sparring ?? 0)} · 管理員 ${number.format(a.admins)} · 測試帳號 ${number.format(a.tests)} · 內部帳號 ${number.format(a.internal)}。帳號數不等同實際人數。`;
       $("activity-time").textContent=d.latest ? "最近對戰活動 "+time(d.latest) : "近 7 天沒有對戰活動";
       $("overview-status").textContent="更新於 "+time(report.as_of)+"（台灣時間）";
       overviewLoaded=true;

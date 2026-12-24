@@ -60,7 +60,7 @@
                 <input id="mail-cutoff" type="datetime-local" step="1" disabled>
               </label>
               <p id="mail-scope-hint" class="caption"></p>
-              <p class="caption">自動排除訪客、管理員、測試及內部帳號。</p>
+              <p class="caption">自動排除訪客、AI 陪練、管理員、測試及內部帳號。</p>
               <h3><span class="mail-step">2</span>編寫信件</h3>
               <label>標題<input id="mail-title" required maxlength="100" placeholder="例如「魚王決定賽更新通知」"></label>
               <label>內文<textarea id="mail-body" required maxlength="1500" rows="3" placeholder="填寫要告訴玩家的內容"></textarea></label>
@@ -117,7 +117,7 @@
         </dialog>
       </section>
       <section id="overview-workspace" aria-labelledby="overview-title" hidden>
-        <div class="page-heading"><div><p class="eyebrow">營運概況</p><h2 id="overview-title">先了解玩家，再深入查看</h2><p class="caption">一般玩家的帳號、活動與參賽統計均排除管理員、測試帳號及已標記的內部帳號。</p></div><button id="refresh-overview" class="secondary" type="button">重新整理總覽</button></div>
+        <div class="page-heading"><div><p class="eyebrow">營運概況</p><h2 id="overview-title">先了解玩家，再深入查看</h2><p class="caption">一般玩家統計排除 AI 陪練、管理員、測試及內部帳號。</p></div><button id="refresh-overview" class="secondary" type="button">重新整理總覽</button></div>
         <p id="overview-status" class="status" role="status"></p>
         <dl class="metrics overview-metrics">
           <div><dt>有存檔的一般玩家</dt><dd id="overview-saved">—</dd><a href="#players">查看玩家 →</a></div>
@@ -135,7 +135,7 @@
           <div><dt>近 24 小時登入</dt><dd id="signed-day">—</dd></div>
           <div><dt>有存檔的一般玩家</dt><dd id="saved-players">—</dd></div>
         </dl>
-        <p class="caption">按帳號去重，排除管理員與訪客。對戰活動計入參加單人盃賽、進入積分賽、發起自由挑戰或好友約戰。</p>
+        <p class="caption">每個一般玩家帳號只計一次。對戰活動計入參加單人盃賽、進入積分賽、發起自由挑戰或好友約戰。</p>
         <p class="caption" id="activity-time" role="status"></p>
         <dl class="metrics">
           <div><dt>近 5 分鐘前景玩家</dt><dd id="visible_players">—</dd></div>
@@ -150,10 +150,10 @@
       </section>
       <section id="player-workspace" aria-labelledby="player-title" hidden>
         <div id="player-directory">
-          <div class="page-heading"><div><p class="eyebrow">玩家管理</p><h2 id="player-title">玩家清單</h2><p class="caption">預設顯示納入統計的一般玩家，包含尚無雲端存檔的帳號。管理員、測試與內部帳號可由帳號類型切換查看。</p></div><button id="refresh-players" class="secondary" type="button">重新整理清單</button></div>
+          <div class="page-heading"><div><p class="eyebrow">玩家管理</p><h2 id="player-title">玩家清單</h2><p class="caption">預設顯示納入統計的一般玩家，包含尚無雲端存檔的帳號。切換帳號類型可查看 AI 陪練、管理員、測試及內部帳號。</p></div><button id="refresh-players" class="secondary" type="button">重新整理清單</button></div>
           <form id="player-filters" class="filters" role="search">
             <label class="player-search">搜尋玩家<input id="player-search" type="search" maxlength="120" placeholder="暱稱、Email、好友編號或 UUID" autocomplete="off"></label>
-            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="admins">管理員（已排除統計）</option><option value="tests">測試帳號（已排除統計）</option><option value="internal">內部帳號（已排除統計）</option><option value="all">全部帳號</option></select></label>
+            <label>帳號類型<select id="player-role"><option value="players">一般玩家</option><option value="sparring">AI 陪練</option><option value="admins">管理員（已排除統計）</option><option value="tests">測試帳號（已排除統計）</option><option value="internal">內部帳號（已排除統計）</option><option value="all">全部帳號</option></select></label>
             <label>雲端存檔<select id="player-save"><option value="all">全部存檔狀態</option><option value="saved">已有存檔</option><option value="unsaved">尚無雲端存檔</option></select></label>
             <label>排序<select id="player-sort"><option value="recent">最近活動優先</option><option value="newest">最新註冊優先</option><option value="name">暱稱</option></select></label>
             <button class="primary" type="submit">搜尋</button><button id="clear-players" class="secondary" type="button">重設篩選</button>
@@ -224,7 +224,7 @@
         <p id="retention-started" class="notice"></p>
         <form id="retention-filters" class="filters"><label>觀測對象<select id="retention-audience"><option value="players">一般帳號</option><option value="guests">訪客（依瀏覽器）</option></select></label><label>回訪起點<select id="retention-trigger"><option value="new">新進度首次遊玩</option><option value="observed">首次觀測（含既有玩家）</option><option value="training">首次觀測育成完成</option><option value="solo">首次觀測單機參賽</option></select></label><label>起點日期範圍<select id="retention-days"><option value="30">最近 30 天</option><option value="7">最近 7 天</option><option value="90">最近 90 天</option></select></label><button class="primary" type="submit">更新留存</button></form>
         <p id="retention-status" role="status" class="status"></p><dl id="retention-metrics" class="metrics"></dl>
-        <section class="panel"><h3>每日回訪</h3><p class="caption">D1／D7 為起點之後第 1／7 個台灣日曆日有遊玩活動。該日尚未結束時顯示等待觀察，不列入比例分母。管理員、測試帳號及已標記排除的內部帳號不納入；帳號與訪客不合併。</p><div class="scroll"><table><caption class="sr-only">按首次事件日期分組的回訪人數</caption><thead><tr><th scope="col">起點日期</th><th scope="col">人數</th><th scope="col">D1</th><th scope="col">D7</th></tr></thead><tbody id="retention-cohorts"></tbody></table></div></section>
+        <section class="panel"><h3>每日回訪</h3><p class="caption">D1／D7 為起點之後第 1／7 個台灣日曆日有遊玩活動。該日尚未結束時顯示等待觀察，不列入比例分母。一般玩家統計排除 AI 陪練、管理員、測試及內部帳號。訪客另計。</p><div class="scroll"><table><caption class="sr-only">按首次事件日期分組的回訪人數</caption><thead><tr><th scope="col">起點日期</th><th scope="col">人數</th><th scope="col">D1</th><th scope="col">D7</th></tr></thead><tbody id="retention-cohorts"></tbody></table></div></section>
         <section class="panel"><h3>新進度的核心流程</h3><p class="caption">所選對象與日期內開始新進度的人，各步驟已觀測到的人數。這是進度里程碑，尚未完成不等於放棄；可能有事件缺漏。</p><div id="retention-funnel" class="retention-funnel"></div></section>
         <section class="panel" aria-labelledby="cup-transition-title">
           <h3 id="cup-transition-title">新手盃勝利後：力鬥盃</h3>

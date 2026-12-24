@@ -18,8 +18,8 @@ export function friendCode(id) {
   }
   return code;
 }
-const accountKinds = {player:"一般玩家",admin:"管理員",test:"測試帳號",internal:"內部帳號"};
-const roleNames = {players:"一般玩家",admins:"管理員",tests:"測試帳號",internal:"內部帳號",all:"全部帳號"};
+const accountKinds = {player:"一般玩家",sparring:"AI 陪練",admin:"管理員",test:"測試帳號",internal:"內部帳號"};
+const roleNames = {players:"一般玩家",sparring:"AI 陪練",admins:"管理員",tests:"測試帳號",internal:"內部帳號",all:"全部帳號"};
 function accountLabel(player) {
   return accountKinds[player.account_kind] || (player.is_admin ? "管理員" : "一般玩家");
 }
