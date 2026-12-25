@@ -174,8 +174,9 @@ function rateComparison(r,fish,history) {
   $("round-details").open=$("record-details").open=false;
   $("round-rows").replaceChildren();
   $("record-cards").replaceChildren();
-  if (r.method!=="champions-v1" || ![58,59].includes(r.rules)) return;
-  const historical=$("day").value || (r.rules===58 && data.unlocked) || data.puffer_open;
+  if (r.method!=="champions-v1" || ![58,59,60].includes(r.rules) ||
+      (r.rules===60 && (r.ed!=="trial-c" || fish.length!==6 || !fish.includes(r.trial?.id)))) return;
+  const historical=$("day").value || (r.rules===58 && data.unlocked) || (r.rules!==60 && data.puffer_open);
   const valid=x=>Number.isFinite(x) && x>=0 && x<=1;
   const rounds=Array.isArray(history)?history.slice(0,10):[];
   // A missing round cannot silently become a zero or an average over a different cohort.

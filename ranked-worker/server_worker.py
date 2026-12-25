@@ -130,7 +130,12 @@ def rpc(rules,op,data=None):
     raise TimeoutError('Production remains busy')
 
 
-def continuous_plan(rules):
+# Reserve a full review window before starting an optional trial (normally
+# 35-36 minutes, plus setup and queueing). No individual games are preempted.
+TRIAL_WINDOW = 45 * 60
+
+
+def continuous_plan(rules, trial_enabled=None, *, after_wait=False):
     if rules not in ENGINES:
         raise ValueError('Unknown edition')
     # Check the public, non-cached version RPC before scheduling compute.
@@ -146,7 +151,46 @@ def continuous_plan(rules):
             time.sleep(15)
     else:
         return 'pause'
-    state=request_once(rules,'state',{'continuous':True,'cached':True})
+    state=None
+    if trial_enabled is not None and rules in (58,60):
+        # This branch has one workflow-level concurrency slot. A handoff never
+        # loads the other stream's cards, referee or encrypted checkpoints.
+        if status['version']=='0.5.0':
+            four=request_once(58,'state',{'continuous':True,'cached':True})
+            if four.get('skip'):
+                return ''
+            if four.get('throttle') or four.get('in_progress'):
+                return 'pause'
+            if (four.get('edition'),four.get('engine'))!=ENGINES[58]:
+                raise ValueError('Unverified live release')
+            delay=four.get('four_wait')
+            if type(delay) is not int or not 0<=delay<=7200:
+                raise ValueError('Invalid four-species schedule')
+            # If the next four-fish start would be after the opening, the
+            # isolated trial can continue across it without an idle wait.
+            closes=four.get('four_ends_in')
+            if delay>=TRIAL_WINDOW or (type(closes) is int and delay>=closes):
+                if not trial_enabled:
+                    return ''  # Rechecked by scheduled maintenance.
+                if rules==58:
+                    return 'handoff6'
+            elif rules==60:
+                return 'handoff4'
+            elif delay:
+                if after_wait:
+                    return 'pause'
+                # Only this small plan job waits. Recheck load, engine, clock
+                # and the opening gate before allocating ten review workers.
+                time.sleep(delay)
+                return continuous_plan(rules,trial_enabled,after_wait=True)
+            else:
+                state=four
+        elif rules==58:
+            return 'handoff6' if trial_enabled else ''
+        if rules==60 and not trial_enabled:
+            return ''
+    if state is None:
+        state=request_once(rules,'state',{'continuous':True,'cached':True})
     if state.get('skip'):
         return ''
     if state.get('throttle') or state.get('in_progress'):
@@ -301,7 +345,7 @@ def run(rules, lane=None):
 if __name__ == '__main__':
     try:
         if sys.argv[1] in ('plan','continuous'):
-            task=continuous_plan(int(sys.argv[2])) if sys.argv[1]=='continuous' else plan()
+            task=continuous_plan(int(sys.argv[2]),os.getenv('TRIAL_ENABLED')=='true') if sys.argv[1]=='continuous' else plan()
             with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
                 print('task='+task,file=output)
         elif sys.argv[1] == 'failure':

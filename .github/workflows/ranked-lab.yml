@@ -32,7 +32,7 @@ on:
         default: false
       continuous:
         type: boolean
-        description: Run one protected tournament and queue this edition only, without ranked games
+        description: Continue the priority stream or the shared four/trial schedule, without ranked games
         default: false
 
 permissions:
@@ -40,7 +40,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ inputs.trial && 'fishduel-review-60' || (inputs.full || inputs.continuous) && (inputs.four && 'fishduel-review-58' || 'fishduel-review-59') || inputs.daily && 'fishduel-review-daily' || 'fishduel-ranked-lab' }}
+  # Keep up to ten lanes for five fish. Four and trial share the other ten.
+  group: ${{ (inputs.trial || (inputs.four && (inputs.full || inputs.continuous))) && 'fishduel-review-secondary' || (inputs.full || inputs.continuous) && 'fishduel-review-59' || inputs.daily && 'fishduel-review-daily' || 'fishduel-ranked-lab' }}
   cancel-in-progress: false
 
 jobs:
@@ -134,7 +135,7 @@ jobs:
       (!inputs.trial || (inputs.continuous && !inputs.four && !inputs.daily && vars.BALANCE_TRIAL_ENABLED == 'true')) &&
       !inputs.full && (inputs.daily || (inputs.continuous && vars.BALANCE_PAUSED != 'true'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 52
     outputs:
       task: ${{ steps.next.outputs.task }}
     steps:
@@ -146,6 +147,8 @@ jobs:
             /ranked-worker/
       - name: Check this edition and production load
         id: next
+        env:
+          TRIAL_ENABLED: ${{ vars.BALANCE_TRIAL_ENABLED }}
         run: python3 -B -X utf8 ranked-worker/server_worker.py ${{ inputs.continuous && 'continuous' || 'plan' }} ${{ inputs.trial && '60' || inputs.four && '58' || '59' }}
   review:
     needs: [plan, referee]
@@ -270,17 +273,24 @@ jobs:
             active=$(gh api "repos/$REPO/actions/workflows/ranked-lab.yml/runs?event=workflow_dispatch&per_page=100" --jq '.workflow_runs[] | select(.head_branch == "main" and .status != "completed") | .display_title')
             failed=0
             if ! grep -Fxq 'Balance 59' <<<"$active"; then enqueue false || failed=1; fi
-            if ! grep -Fxq 'Balance 58' <<<"$active"; then
+            if ! grep -Exq 'Balance (58|60)' <<<"$active"; then
               version=$(curl -fsS --max-time 8 https://myfishking.vercel.app/api/game-content | jq -r '.version')
-              if [[ "$version" == 0.5.0 ]]; then enqueue true || failed=1; fi
-            fi
-            if [[ "$TRIAL_ENABLED" == true ]] && ! grep -Fxq 'Balance 60' <<<"$active"; then
-              enqueue false true || failed=1
+              if [[ "$version" == 0.5.0 ]]; then
+                enqueue true || failed=1
+              elif [[ "$TRIAL_ENABLED" == true && ( "$version" == 0.6.0 || "$version" == 0.7.0 ) ]]; then
+                enqueue false true || failed=1
+              fi
             fi
             exit "$failed"
           fi
           if [[ "$PLAN_RESULT" != success || "$REFEREE_RESULT" == failure || "$REVIEW_RESULT" == failure ]]; then
             sleep 300
+          elif [[ "$TASK" == handoff4 && "$TRIAL" == true ]]; then
+            enqueue true
+            exit 0
+          elif [[ "$TASK" == handoff6 && "$FOUR" == true && "$TRIAL_ENABLED" == true ]]; then
+            enqueue false true
+            exit 0
           elif [[ "$TASK" == pause ]]; then
             sleep 120
           elif [[ "$REVIEW_RESULT" != success ]]; then

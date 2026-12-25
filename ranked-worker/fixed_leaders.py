@@ -7,7 +7,7 @@ from worker import EditionClosed, key, paired
 from private_exchange import LANES
 
 ROSTER = ('common_goldfish','shark','sunfish','swordfish','electric_eel')
-EDITIONS = {58:'0.5.6',59:'0.6.0'}
+EDITIONS = {58:'0.5.6',59:'0.6.0',60:'trial-c'}
 SEEDS = 64
 BUDGET = 105
 
@@ -15,8 +15,11 @@ BUDGET = 105
 def schedule(lab, seq, lineup):
     if lab.edition != EDITIONS.get(lab.rules) or not 1 <= seq <= 19999:
         raise ValueError('Invalid benchmark edition')
-    species = ROSTER[:lab.rules-54]
-    if list(lab.species)!=list(species) or set(lineup)!=set(species):
+    # The non-public sixth identity comes only from the verified trial state.
+    species = tuple(lab.species)
+    if len(species)!=lab.rules-54 or species[:5]!=ROSTER[:len(species)] or len(set(species))!=len(species):
+        raise ValueError('Invalid edition species')
+    if set(lineup)!=set(species):
         raise ValueError('Invalid benchmark roster')
     for s in species:
         entry = lineup[s]

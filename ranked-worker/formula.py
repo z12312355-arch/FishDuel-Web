@@ -381,7 +381,7 @@ class FormulaReview(Tournament):
         if len(lab.cards)!=len(lab.bank):raise ValueError('Duplicate competitor')
         self.precision_games=0
         self.precision=frozen['previous']
-        self.benchmark = state.get('benchmark') if lab.rules in (58,59) else None
+        self.benchmark = state.get('benchmark') if lab.rules in (58,59,60) else None
         if frozen.get('size_trial'):
             self.call.study_part=size_trial.run_optional(lab,frozen['size_trial'],lane)
         elif frozen.get('bite_trial'):
