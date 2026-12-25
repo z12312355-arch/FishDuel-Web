@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>陪練與平衡測試｜我的魚最強</title>
-  <link rel="stylesheet" href="./ranked-lab.css">
-  <script type="module" src="./ranked-lab.js?v=20261225-streams"></script>
+  <link rel="stylesheet" href="./ranked-lab.css?v=20261225-rates">
+  <script type="module" src="./ranked-lab.js?v=20261225-rates"></script>
 </head>
 <body>
 <main>
@@ -39,6 +39,20 @@
     <p id="activity" hidden></p>
     <p id="sample"></p>
     <div id="report" hidden>
+      <section id="rate-panel" hidden aria-labelledby="rate-title">
+        <div class="heading"><h3 id="rate-title">勝率比較</h3><span id="rate-basis"></span></div>
+        <p id="rate-info"></p>
+        <div id="rate-grid"></div>
+        <p id="rate-note"></p>
+        <details id="record-details" hidden><summary>歷代最強配置與固定複驗</summary>
+          <p>各魚種取本版同一套戰鬥規則下，開賽前單輪綜合勝率最高的主配置。同分取較早一輪。原紀錄只用來選配置，不計入複驗。</p>
+          <div id="record-cards"></div>
+        </details>
+        <details id="round-details" hidden><summary>查看平均採用的輪次與配置編號</summary>
+          <p>每輪選出的配置和對手都可能不同。先對其他魚種取等權平均，再將每輪勝率等權平均。和局算半勝。</p>
+          <div id="round-rows"></div>
+        </details>
+      </section>
       <section id="precision" hidden>
         <h3>每日獨立複驗</h3>
         <p id="proof-info"></p><div id="proof-rows"></div>
@@ -49,7 +63,7 @@
           <p>橫列為我方，直欄為對手。點選勝率可查看樣本與估計區間。</p>
           <div id="matrix"></div><div id="cell" role="status"></div>
         </section>
-        <section><h3>平衡觀察</h3><p>各魚種對其他魚種等權，和局算半勝。區間跨過 40% 時，過弱與否仍待確認。</p><div id="warnings"></div></section>
+        <section><h3>平衡觀察</h3><p>以下只看本輪主配置，對其他魚種等權，和局算半勝。區間跨過 40% 時，過弱與否仍待確認。</p><div id="warnings"></div></section>
       </div>
       <section>
         <h3>各魚種最強配置</h3>
@@ -58,7 +72,7 @@
         <div id="builds"></div>
       </section>
       <section id="fixed" hidden>
-        <h3>固定配置比較</h3>
+        <h3>跨版本固定配置比較</h3>
         <p id="fixed-info"></p>
         <div id="fixed-rows"></div>
         <p id="fixed-note"></p>

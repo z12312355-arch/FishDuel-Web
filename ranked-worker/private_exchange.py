@@ -63,6 +63,8 @@ class Exchange:
         self.frozen=None
         self.study_part=None
         self.study_parts=[]
+        self.benchmark_part=None
+        self.benchmark_parts=[]
         self.until=None
         self.input_file=os.environ.get('LAB_INPUT_CACHE') if lane==0 else None
         self.base=None
@@ -135,6 +137,9 @@ class Exchange:
                 raise ValueError('Missing hosted receipts')
             packet=dict(d,formula='relay',receipts=self.receipts,**self.frozen)
             packet['report']=dict(d['report'],transport='sealed-v1')
+            if 'benchmark' in packet['report'] and len(encoded(packet).encode())>2350000:
+                packet['report'].pop('benchmark')
+                print('Rematches omitted for transfer budget',flush=True)
             if len(encoded(packet).encode())>2350000:
                 raise ValueError('Oversized final report')
             result=self.request(op,packet)
@@ -146,6 +151,8 @@ class Exchange:
         if op=='commit':
             if phase==0 and self.study_part is not None:
                 d=dict(d,size_trial=self.study_part)
+            if phase==0 and self.benchmark_part is not None:
+                d=dict(d,benchmark=self.benchmark_part)
             self.mine[phase]=d
             self.upload(f'part-{phase}-{self.lane}',d)
             return {'done':True}
@@ -165,4 +172,5 @@ class Exchange:
                 digest=digest(item['payload'].encode()),simulated=item['simulated'],reused=item['reused']))
         if phase==0 and self.lane==0:
             self.study_parts=[part.get('size_trial') for part in parts]
+            self.benchmark_parts=[part.get('benchmark') for part in parts]
         return dict(rows=rows,more=False)

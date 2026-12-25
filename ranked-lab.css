@@ -47,6 +47,32 @@ details p{margin-top:10px}
 .identity b{min-width:8em}.identity span{min-width:5em}.identity small{margin-left:auto}
 #partners .heading{margin-top:14px}
 footer{text-align:center;padding:32px}
+#rate-basis{font-size:.85em;color:var(--sea);font-weight:600}
+#rate-info,#rate-note,#rate-panel details p{margin-top:8px}
+#rate-panel details{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:14px 0 0;padding:12px 0 0}
+#rate-panel summary{cursor:pointer;color:var(--sea)}
+#rate-grid table{table-layout:fixed;margin:12px 0}
+#rate-grid :is(th,td){padding:10px 8px}
+#rate-grid th:first-child{width:17%;position:static}
+#rate-grid strong{display:block;font-size:1.18em}
+#rate-grid small{display:block;font-size:.83em}
+#rate-grid td:nth-child(2) strong{color:var(--sea)}
+#rate-grid td:last-child{background:rgba(85,190,212,.045)}
+#rate-grid td.empty{color:var(--soft);font-size:.9em}
+#record-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr));gap:10px;margin-top:12px}
+#record-cards article{background:#102b3f;border:1px solid var(--line);border-radius:10px;padding:12px}
+#record-cards strong{color:var(--sea)}
+#record-cards span{color:var(--soft);font-size:.9em}
+#round-rows small{display:block}
+@media(max-width:520px){
+  #rate-grid table{font-size:13px}
+  #rate-grid :is(th,td){padding:9px 2px}
+  #rate-grid th{font-size:12px}
+  #rate-grid strong{font-size:clamp(12px,3.7vw,16px)}
+  #rate-grid small{font-size:11px}
+  #rate-grid thead th{white-space:normal;line-height:1.5}
+  #rate-grid td.empty{white-space:normal}
+}
 @media(max-width:1000px){.grid{display:block}.stats{grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0}.stats>div{margin:0}}
 @media(max-width:650px){
   body{font-size:14px}main{width:100%;padding:20px 13px}

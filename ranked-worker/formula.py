@@ -381,10 +381,14 @@ class FormulaReview(Tournament):
         if len(lab.cards)!=len(lab.bank):raise ValueError('Duplicate competitor')
         self.precision_games=0
         self.precision=frozen['previous']
+        self.benchmark = state.get('benchmark') if lab.rules in (58,59) else None
         if frozen.get('size_trial'):
             self.call.study_part=size_trial.run_optional(lab,frozen['size_trial'],lane)
         elif frozen.get('bite_trial'):
             self.call.study_part=bite_trial.run_optional(lab,frozen['bite_trial'],lane)
+        elif self.benchmark:
+            import fixed_leaders
+            self.call.benchmark_part=fixed_leaders.run_optional(lab,self.seq,self.benchmark,lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -415,6 +419,9 @@ class FormulaReview(Tournament):
             size_trial.finish(self.frozen['size_trial'],self.call,report)
         elif self.lane==0 and self.frozen.get('bite_trial'):
             bite_trial.finish(self.frozen['bite_trial'],self.call,report)
+        elif self.lane==0 and self.benchmark:
+            import fixed_leaders
+            fixed_leaders.finish(self.lab,self.seq,self.benchmark,self.call,report)
         return report
 
     def precision_plan(self,picks):

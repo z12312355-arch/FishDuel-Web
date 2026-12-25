@@ -167,8 +167,68 @@ function fixedComparison(r) {
     return [names[s],"#"+Number(x.variant),esc(x.look||"—"),...fields(x.card)];
   }));
 }
+function rateComparison(r,fish,history) {
+  const panel=$("rate-panel");
+  if (!panel) return;
+  panel.hidden=true;
+  $("round-details").open=$("record-details").open=false;
+  $("round-rows").replaceChildren();
+  $("record-cards").replaceChildren();
+  if (r.method!=="champions-v1" || ![58,59].includes(r.rules)) return;
+  const historical=$("day").value || (r.rules===58 && data.unlocked) || data.puffer_open;
+  const valid=x=>Number.isFinite(x) && x>=0 && x<=1;
+  const rounds=Array.isArray(history)?history.slice(0,10):[];
+  // A missing round cannot silently become a zero or an average over a different cohort.
+  const ready=rounds[0]?.series===r.series && rounds.every((row,i)=>
+    (!i || row.series<rounds[i-1].series) && fish.every(s=>{
+      const x=row.scores?.[s];
+      return x && valid(x.rate) && Number.isInteger(x.games) && x.games>0 &&
+        Number.isInteger(x.variant) && (i>0 || (x.rate===r.summary[s].rate && x.variant===r.summary[s].variant));
+    }));
+  const bench=r.benchmark;
+  const repeats=ready && bench?.version===1 && bench.series===r.series &&
+    typeof bench.signature==="string" && rounds[0].fixed?.signature===bench.signature &&
+    fish.every(s=>bench.lineup?.[s]?.card?.species===s && bench.lineup[s].series<r.series)
+    ?rounds.filter(row=>row.fixed?.signature===bench.signature):[];
+  const verified=repeats.length>0 && repeats.every(({fixed:f})=>
+    Number.isInteger(f.per_species) && f.per_species>0 &&
+    fish.every(s=>Number.isInteger(f.half_points?.[s]) && valid(f.half_points[s]/(2*f.per_species))) &&
+    fish.reduce((total,s)=>total+f.half_points[s],0)===fish.length*f.per_species);
+  const sum=(rows,get)=>rows.reduce((a,x)=>a+get(x),0);
+  const count=verified?sum(repeats,x=>x.fixed.per_species):0;
+  const cell=(rate,games)=>'<td><strong>'+pct(rate)+'</strong><small>'+num(games)+' 場</small></td>';
+  const missing='<td class="empty">'+(historical?'無紀錄':'待複驗')+'</td>';
+  const heads=['魚種',historical?'所選輪次':'最新一輪','近 10 輪平均','固定複驗'];
+  $("rate-basis").textContent="第 "+Number(r.series)+" 輪"+(ready?"　已納入 "+rounds.length+" / 10 輪":"");
+  $("rate-info").textContent=ready?"本輪與平均採用各輪選出的最強配置。"+(rounds.length<10?"同版同規則未滿 10 輪，按已有的 "+rounds.length+" 輪等權平均。":"最近 10 輪等權平均。"):"本輪資料可用，尚無可核對的歷史輪次。";
+  $("rate-grid").innerHTML='<table aria-label="各魚種勝率比較"><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+
+    '</tr></thead><tbody>'+fish.map(s=>{
+      const c=r.summary[s];
+      return '<tr><th scope="row">'+names[s]+'</th>'+cell(c.rate,c.games)+
+        (ready?cell(sum(rounds,row=>row.scores[s].rate)/rounds.length,sum(rounds,row=>row.scores[s].games)):'<td class="empty">—</td>')+
+        (verified?cell(sum(repeats,row=>row.fixed.half_points[s])/(2*count),count):missing)+'</tr>';
+    }).join('')+'</tbody></table>';
+  $("rate-note").textContent=verified?
+    "固定複驗用歷代最強配置互打，換新種子並交換左右。近 "+rounds.length+" 輪中，有 "+repeats.length+" 輪使用相同的整組配置。每種魚共 "+num(count)+" 場，另計。":
+    historical?"這期報表沒有完整的固定複驗紀錄。":"固定複驗由歷代最強配置互打。等待同一輪的完整結果，不以原勝率代替。";
+  $("record-details").hidden=!verified;
+  if (verified) {
+    $("record-cards").innerHTML=fish.map(s=>{
+      const x=bench.lineup[s], c=x.card;
+      const [body,passive,stats,skills,ultimate]=fields(c);
+      return '<article><div class="heading"><b>'+names[s]+' #'+Number(x.variant)+'</b><strong>本輪複驗 '+pct(bench.half_points[s]/(2*bench.per_species))+'</strong></div>'+
+        '<span>原紀錄　第 '+Number(x.series)+' 輪　'+pct(x.rate)+'</span><div>'+[body,x.look?esc(x.look):'',passive].filter(Boolean).join(' · ')+'</div>'+
+        '<div>'+skills+' · '+ultimate+'</div><span>力量 / 耐久 / 機動 / 必殺　'+stats+'</span></article>';
+    }).join('');
+  }
+  $("round-details").hidden=!ready;
+  if (ready) $("round-rows").innerHTML=table(['輪次',...fish.map(s=>names[s])],rounds.map(row=>
+    ['第 '+Number(row.series)+' 輪',...fish.map(s=>pct(row.scores[s].rate)+'<small>#'+Number(row.scores[s].variant)+'</small>')]));
+  panel.hidden=false;
+}
 function display() {
-  report=data.reports.find(x=>x.edition===$("edition").value)?.data;
+  const selected=data.reports.find(x=>x.edition===$("edition").value);
+  report=selected?.data;
   $("report").hidden=!report;
   if (!report) { $("sample").textContent="目前沒有這個日期以前的模擬報表。";return; }
   const r=report;
@@ -179,6 +239,7 @@ function display() {
   }
   const fish=Object.keys(names).filter(s=>r.summary[s]);
   const modern=r.method==="champions-v1";
+  rateComparison(r,fish,selected.rate_window);
   challengeDetails(r,fish);
   const last=activity?.jobs.find(x=>x.rules===r.rules);
   $("activity").hidden=!activity;
