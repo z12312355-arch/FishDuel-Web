@@ -16,11 +16,14 @@ PINS=(
 )
 # Panel hashes identify two verified subjects and the same five frozen rivals.
 VERSION=1
+FOUR_VERSION=2
+ANCHOR=4
 START=1765100000
 SEEDS=128
 BASE=3
 EXTRA=4
 FIELDS='points draws stacks ticks damage_cents consumed beak_hits'.split()
+TIDE_FIELDS='tide_casts poisoned_casts tide_hits one_layer two_layers bonus_ko bonus_blocked expired_hits'.split()
 
 
 def eligible(lab,seq):
@@ -29,21 +32,25 @@ def eligible(lab,seq):
 
 
 def prepare(lab,seq,cache,verified,state):
-    if cache.get('toxin_done'):
-        state['toxin_done']=cache['toxin_done']
-        return
+    for name in ('toxin_done','toxin_four_done'):
+        if cache.get(name):state[name]=cache[name]
+    if cache.get('toxin_four_done'):return
     if not eligible(lab,seq):return
+    followup=seq>ANCHOR
+    if followup and cache.get('toxin_done')!=ANCHOR:return
+    if not followup and cache.get('toxin_done'):return
     try:
         pool={key(e['card']):e['card'] for e in verified.values()}
         for recent in cache.get('recent',{}).values():
             pool.update({key(e['card']):e['card'] for e in recent.values()})
-        return dict(version=VERSION,series=seq,cards=[pool[k] for k in PINS])
+        return dict(version=FOUR_VERSION if followup else VERSION,series=seq,cards=[pool[k] for k in PINS])
     except (KeyError,TypeError,ValueError):
         print('Optional panel unavailable',flush=True)
 
 
 def validate(lab,seq,p):
-    if not eligible(lab,seq) or p['series']!=seq or p['version']!=VERSION:
+    expected=FOUR_VERSION if seq>ANCHOR else VERSION
+    if not eligible(lab,seq) or p['series']!=seq or p['version']!=expected:
         raise ValueError('Wrong review')
     cards=p['cards']
     if (tuple(map(key,cards))!=PINS or [c['species'] for c in cards]!=[lab.species[-1]]*2+list(lab.species[:-1])
@@ -63,12 +70,14 @@ def offsets(lane):
 
 def partition(lab,seq,p,lane,power):
     plan=validate(lab,seq,p)
+    if p['version']==FOUR_VERSION and power!=EXTRA:raise ValueError('Only the missing arm may run')
     if power not in (BASE,EXTRA):raise ValueError('Invalid step')
     cards=[dict(c,affection=c.get('affection',0)) for c in p['cards']]
     jobs=[]
     for k,i,seed,side in offsets(lane):
         a,b=cards[k],cards[i+2]
-        jobs.append(dict(home=b if side else a,away=a if side else b,seed=seed,side=side,power=power))
+        jobs.append(dict(home=b if side else a,away=a if side else b,seed=seed,side=side,power=power,
+                         tide_details=p['version']==FOUR_VERSION))
     end=monotonic()+(240 if power==BASE else 150)
     def run(batch):
         remaining=end-monotonic()
@@ -81,12 +90,18 @@ def partition(lab,seq,p,lane,power):
     return dict(plan=plan,lane=lane,rows=rows)
 
 
-def scores(row,side,k,power):
-    if len(row)!=6 or any(type(v)!=int for v in row):raise ValueError('Bad counters')
-    win,stacks,ticks,cents,consumed,beak=row
+def scores(row,side,k,power,details=False):
+    if len(row)!=6+int(details)*len(TIDE_FIELDS) or any(type(v)!=int for v in row):raise ValueError('Bad counters')
+    win,stacks,ticks,cents,consumed,beak=row[:6]
     if (win not in (-1,0,1) or min(row[1:])<0 or ticks>3*stacks or consumed>stacks
             or cents>ticks*power*100 or (k==0 and (consumed or beak))):
         raise ValueError('Invalid events')
+    if details:
+        casts,poisoned,hits,one,two,ko,blocked,expired=row[6:]
+        if ((k==0 and any(row[6:])) or hits>casts or poisoned>casts or
+                one+two+expired>hits or expired>poisoned or ko+blocked>one+two or
+                not one+two-ko-blocked<=consumed<=one+2*two-ko-blocked):
+            raise ValueError('Inconsistent Tide counters')
     return [1 if win<0 else 2*int(win==side),int(win<0),*row[1:]]
 
 
@@ -94,7 +109,9 @@ def collect(lab,seq,p,parts,power):
     plan=validate(lab,seq,p)
     if len(parts)!=LANES or power not in (BASE,EXTRA):raise ValueError('Invalid comparison')
     arms=(2,3) if power==BASE else (4,)
-    groups=[{s:dict(totals=[[0]*len(FIELDS) for _ in arms],pairs=[[0]*len(arms) for _ in range(SEEDS)])
+    details=p['version']==FOUR_VERSION
+    width=len(FIELDS)+int(details)*len(TIDE_FIELDS)
+    groups=[{s:dict(totals=[[0]*width for _ in arms],pairs=[[0]*len(arms) for _ in range(SEEDS)])
              for s in lab.species[:-1]} for _ in range(2)]
     for lane,part in enumerate(parts):
         requests=list(offsets(lane))
@@ -105,7 +122,7 @@ def collect(lab,seq,p,parts,power):
                 raise ValueError('Unpaired results')
             group=groups[k][lab.species[i]]
             for index,arm in enumerate(arms):
-                metrics=scores(r[3][index],side,k,arm)
+                metrics=scores(r[3][index],side,k,arm,details)
                 group['pairs'][(seed-START)%SEEDS][index]+=metrics[0]
                 group['totals'][index]=[a+b for a,b in zip(group['totals'][index],metrics)]
     return groups
@@ -119,6 +136,9 @@ def needs_extra(groups):
 
 def optional(lab,seq,p,lane,parts=None):
     try:
+        if p['version']==FOUR_VERSION:
+            if parts is None:return partition(lab,seq,p,lane,EXTRA)
+            return
         if parts is None:return partition(lab,seq,p,lane,BASE)
         primary=collect(lab,seq,p,parts,BASE)
         if needs_extra(primary):return partition(lab,seq,p,lane,EXTRA)
@@ -133,9 +153,10 @@ def finish(lab,seq,p,relay,report):
         roster=unpack(relay.frozen['roster'])
         if roster.pop('toxin_trial')!=p:raise ValueError('Changed roster')
         relay.frozen['roster']=pack(roster)
-        groups=collect(lab,seq,p,relay.toxin_parts,BASE)
-        powers=[2,3]
-        if needs_extra(groups):
+        followup=p['version']==FOUR_VERSION
+        groups=collect(lab,seq,p,relay.toxin_parts,EXTRA if followup else BASE)
+        powers=[EXTRA] if followup else [2,3]
+        if not followup and needs_extra(groups):
             optional_groups=collect(lab,seq,p,relay.stronger_parts,EXTRA)
             powers.append(EXTRA)
             for primary,extra in zip(groups,optional_groups):
@@ -145,11 +166,21 @@ def finish(lab,seq,p,relay,report):
         for panel in groups:
             for cell in panel.values():cell['pairs']=pack(cell['pairs'])
         state=unpack(relay.frozen['cache'])
-        state['toxin_done']=seq
+        metadata={}
+        if followup:
+            if state.get('toxin_done')!=ANCHOR or state.get('toxin_four_done'):
+                raise ValueError('Missing original review or duplicate extension')
+            # The old record stays immutable. Cross-check this fingerprint before joining seed pairs.
+            original=dict(version=VERSION,series=ANCHOR,cards=p['cards'])
+            metadata=dict(anchor=ANCHOR,anchor_plan=validate(lab,ANCHOR,original))
+            state['toxin_four_done']=seq
+        else:
+            state['toxin_done']=seq
         updated=pack(state)
         if len(updated)>1800000:raise ValueError('Oversize')
         relay.toxin_cache=updated
-        report['toxin_trial']=dict(version=VERSION,plan=validate(lab,seq,p),series=seq,fields=FIELDS,
-            powers=powers,seeds=SEEDS,start=START,panels=groups,games=SEEDS*20*len(powers))
+        fields=FIELDS+TIDE_FIELDS if followup else FIELDS
+        report['toxin_trial']=dict(version=p['version'],plan=validate(lab,seq,p),series=seq,fields=fields,
+            powers=powers,seeds=SEEDS,start=START,panels=groups,games=SEEDS*20*len(powers),**metadata)
     except Exception as exc:
         print('Optional comparison withheld',type(exc).__name__,flush=True)
