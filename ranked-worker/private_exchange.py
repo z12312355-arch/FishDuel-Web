@@ -137,6 +137,9 @@ class Exchange:
                 raise ValueError('Missing hosted receipts')
             packet=dict(d,formula='relay',receipts=self.receipts,**self.frozen)
             packet['report']=dict(d['report'],transport='sealed-v1')
+            if 'pair_probe' in packet['report'] and len(encoded(packet).encode())>2350000:
+                packet['report'].pop('pair_probe')
+                print('Optional paired comparison skipped for transfer budget',flush=True)
             if 'benchmark' in packet['report'] and len(encoded(packet).encode())>2350000:
                 packet['report'].pop('benchmark')
                 print('Rematches omitted for transfer budget',flush=True)

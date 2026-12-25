@@ -382,6 +382,7 @@ class FormulaReview(Tournament):
         self.precision_games=0
         self.precision=frozen['previous']
         self.benchmark = state.get('benchmark') if lab.rules in (58,59,60) else None
+        self.probe = None
         if frozen.get('size_trial'):
             self.call.study_part=size_trial.run_optional(lab,frozen['size_trial'],lane)
         elif frozen.get('bite_trial'):
@@ -389,6 +390,10 @@ class FormulaReview(Tournament):
         elif self.benchmark:
             import fixed_leaders
             self.call.benchmark_part=fixed_leaders.run_optional(lab,self.seq,self.benchmark,lane)
+            if lab.rules==60 and state.get('single_edition') and state.get('pair_probe'):
+                import pair_probe
+                self.probe=state['pair_probe']
+                self.call.study_part=pair_probe.run_optional(lab,self.seq,self.probe,lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -422,6 +427,9 @@ class FormulaReview(Tournament):
         elif self.lane==0 and self.benchmark:
             import fixed_leaders
             fixed_leaders.finish(self.lab,self.seq,self.benchmark,self.call,report)
+            if self.probe:
+                import pair_probe
+                pair_probe.finish(self.lab,self.seq,self.probe,self.call,report)
         return report
 
     def precision_plan(self,picks):
