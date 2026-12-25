@@ -63,6 +63,7 @@ class Exchange:
         self.frozen=None
         self.study_part=None
         self.study_parts=[]
+        self.contact_cache=None
         self.benchmark_part=None
         self.benchmark_parts=[]
         self.until=None
@@ -137,6 +138,13 @@ class Exchange:
                 raise ValueError('Missing hosted receipts')
             packet=dict(d,formula='relay',receipts=self.receipts,**self.frozen)
             packet['report']=dict(d['report'],transport='sealed-v1')
+            if 'contact_trial' in packet['report']:
+                if self.contact_cache and len(encoded(dict(packet,cache=self.contact_cache)).encode())<=2350000:
+                    self.frozen['cache']=packet['cache']=self.contact_cache
+                    print('One-time contact comparison verified',flush=True)
+                else:
+                    packet['report'].pop('contact_trial')
+                    print('Contact study omitted for transfer budget',flush=True)
             if 'pair_probe' in packet['report'] and len(encoded(packet).encode())>2350000:
                 packet['report'].pop('pair_probe')
                 print('Optional paired comparison skipped for transfer budget',flush=True)

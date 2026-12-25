@@ -330,12 +330,17 @@ def prepare(lab,state,source):
     if not study:
         marker,bite=bite_trial.prepare(lab,seq,cache,verified,bank)
         if marker is not None:state['bite_trial']=marker
+    contact=None
+    if lab.rules==60 and not (study or bite):
+        import contact_trial
+        contact=contact_trial.prepare(lab,seq,cache,verified,state)
     saved=pack(state)
     record=dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
                 previous=source.get('previous'),seen=source.get('seen',[]))
     frozen=pack(dict(record,size_trial=study)) if study else pack(record)
     if bite:frozen=pack(dict(record,bite_trial=bite))
-    if (study or bite) and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
+    if contact:frozen=pack(dict(record,contact_trial=contact))
+    if (study or bite or contact) and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
         frozen=pack(record)
     if len(frozen)+len(saved)>2000000:raise ValueError('Archive exceeds transfer budget')
     print('Prepared formula roster',seq,info['generated'],info['witnesses'],info['unconfirmed'],
@@ -394,6 +399,9 @@ class FormulaReview(Tournament):
                 import pair_probe
                 self.probe=state['pair_probe']
                 self.call.study_part=pair_probe.run_optional(lab,self.seq,self.probe,lane)
+            elif lab.rules==60 and state.get('single_edition') and frozen.get('contact_trial'):
+                import contact_trial
+                self.call.study_part=contact_trial.optional(lab,self.seq,frozen['contact_trial'],lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -430,6 +438,9 @@ class FormulaReview(Tournament):
             if self.probe:
                 import pair_probe
                 pair_probe.finish(self.lab,self.seq,self.probe,self.call,report)
+            elif self.lab.rules==60 and self.frozen.get('contact_trial'):
+                import contact_trial
+                contact_trial.finish(self.lab,self.seq,self.frozen['contact_trial'],self.call,report)
         return report
 
     def precision_plan(self,picks):
