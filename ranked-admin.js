@@ -376,6 +376,13 @@ async function start() {
         return;
       }
       rpc = options => call("fishduel_ranked_analytics",options);
+      void fetch("/api/game-content",{cache:"no-store",signal:AbortSignal.timeout(4000)})
+        .then(r=>r.ok?r.json():null).then(d=>{
+          if (accessClosed || !d) return;
+          const field=$("actor-species");
+          if (["0.6.0","0.7.0"].includes(d.version)) field.add(new Option("電鰻","electric_eel"));
+          if (d.version==="0.7.0") field.add(new Option("河豚","pufferfish"));
+        }).catch(()=>{});
     } catch {
       notice("目前無法連線到遊戲的登入服務。");
       return;

@@ -138,7 +138,7 @@ def continuous_plan(rules):
         start=time.monotonic()
         try:
             status=json.loads(fetch(GATE.rsplit('/',1)[0]+'/game-content',{}))
-            if status.get('version') in ('0.5.0','0.6.0') and time.monotonic()-start<2.5:
+            if status.get('version') in ('0.5.0','0.6.0','0.7.0') and time.monotonic()-start<2.5:
                 break
         except (OSError, ValueError):
             pass

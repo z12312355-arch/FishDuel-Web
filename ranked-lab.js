@@ -248,10 +248,10 @@ function streamProgress(health, unlocked) {
 function render(d) {
   data=d;
   streamProgress(activity,d.unlocked);
-  const current=d.unlocked?"0.6.0":"0.5.6";
-  const selected=$("edition").value||current;
+  const current=d.puffer_open?"0.7.0":d.unlocked?"0.6.0":"0.5.6";
+  const selected=$("edition").value||(d.puffer_open?"trial-c":current);
   options($("edition"),d.reports.map(x=>[x.edition,x.edition==="trial-c"?"六魚 C（僅測試）":"v"+x.edition+
-    (x.edition===current?" 現行":d.unlocked && x.data.rules===58?" 歷史":"")]),selected);
+    (x.edition===current?" 現行":(d.puffer_open && x.data.rules===59) || (d.unlocked && x.data.rules===58)?" 歷史":"")]),selected);
   options($("day"),[["","最新"],...Array.from(new Set(d.history.map(x=>x.day)),day=>[day,day])],$("day").value);
   $("edition").onchange=display;
   $("group").onchange=metrics;

@@ -6,12 +6,12 @@ const delivery = require("./game_delivery.cjs");
 
 // This file runs only at build time. The public artifact and build cache both
 // contain IV || ciphertext || GCM tag. No key, manifest or clear game is copied.
-module.exports = async function stageGame(output) {
-  const {SUPABASE_URL:origin, SUPABASE_SERVICE_ROLE_KEY:secret, FISHDUEL_PRIVATE_PACK:object} = process.env;
+module.exports = async function stageGame(output, object = process.env.FISHDUEL_PRIVATE_PACK) {
+  const {SUPABASE_URL:origin, SUPABASE_SERVICE_ROLE_KEY:secret} = process.env;
   if (origin !== "https://cpxfavsrpawykhghsydo.supabase.co") throw Error("Invalid release origin");
   const asset = delivery(object, secret);
   const key = Buffer.from(asset.key, "base64");
-  const cache = path.resolve(".vercel/cache/fishduel/game-v1.bin");
+  const cache = path.resolve(".vercel/cache/fishduel", object === process.env.FISHDUEL_PRIVATE_PACK ? "game-v1.bin" : "game-v070.bin");
   const target = path.join(output, asset.path.slice(1));
   function check(bytes) {
     const digest = createHash("sha256").update(bytes).digest("hex");

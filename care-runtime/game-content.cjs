@@ -15,7 +15,7 @@ async function request(path, key, body) {
 
 async function currentVersion() {
   const version = await request("/rest/v1/rpc/fishduel_content_version",process.env.SUPABASE_ANON_KEY,{});
-  if (version !== "0.5.0" && version !== "0.6.0") throw Error("Unknown content");
+  if (version !== "0.5.0" && version !== "0.6.0" && version !== "0.7.0") throw Error("Unknown content");
   return version;
 }
 
@@ -24,13 +24,15 @@ module.exports = async function gameContent(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "GET") return res.status(405).end();
   try {
-    const {SUPABASE_URL:origin,FISHDUEL_PRIVATE_PACK:object,
+    const {SUPABASE_URL:origin,FISHDUEL_PRIVATE_PACK:eel,FISHDUEL_PUFFER_PACK:puffer,
       SUPABASE_SERVICE_ROLE_KEY:service} = process.env;
     const version = await currentVersion();
     const params = new URL(req.url,"https://local.invalid").searchParams;
     const pack = params.get("pack");
     if (pack === null) return res.status(200).json({version});
-    if (version !== "0.6.0" || pack !== version) return res.status(404).end();
+    if (version === "0.5.0" || pack !== version) return res.status(404).end();
+    const object = version === "0.6.0" ? eel : puffer;
+    if (version !== "0.6.0" && (!object || object === eel)) throw Error("Pack unavailable");
     if (!service || !/^[\w-]+\/[\w-]+\.pck$/.test(object)) throw Error("Pack unavailable");
     if (params.has("delivery")) {
       if (params.get("delivery") !== "static-v1") return res.status(404).end();

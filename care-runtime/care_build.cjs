@@ -40,10 +40,25 @@ async function build() {
       if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
         throw new Error(`Fish King Cup fixture failed for seed ${seed}.`);
     }
-    if (process.env.VERCEL_ENV === "production" || process.env.FISHDUEL_PRIVATE_PACK) {
+    if (process.env.VERCEL_ENV === "production" || process.env.FISHDUEL_PRIVATE_PACK || process.env.FISHDUEL_PUFFER_PACK || process.env.FISHDUEL_PUFFER_REFEREE) {
       if (!process.env.FISHDUEL_PRIVATE_PACK || !process.env.SUPABASE_ANON_KEY) throw Error("Missing content configuration");
       const pack = path.join(__dirname,"referee-v060.pck");
       await require("./release_pack.cjs")(pack);
+      if (process.env.VERCEL_ENV === "production" || process.env.FISHDUEL_PUFFER_PACK || process.env.FISHDUEL_PUFFER_REFEREE) {
+        const ids=[process.env.FISHDUEL_PRIVATE_PACK, process.env.FISHDUEL_PRIVATE_REFEREE,
+          process.env.FISHDUEL_PUFFER_PACK, process.env.FISHDUEL_PUFFER_REFEREE];
+        if (new Set(ids).size !== 4 || ids.some(id => !id || !/^[\w-]+\/[\w-]+\.pck$/.test(id)))
+          throw Error("Incomplete puffer release");
+        const puffer = path.join(dir,"godot-puffer");
+        const pufferPack=path.join(__dirname,"referee-puffer.pck");
+        await require("./puffer_pack.cjs")(pufferPack);
+        await fs.copyFile(binary,puffer);
+        await fs.copyFile(pufferPack,puffer+".pck");
+        const test=await calculate({action:"inspect",payload:"AAAAAA=="},{binary:puffer});
+        if (test.valid !== false) throw Error("Puffer referee smoke test failed");
+        const ticket = await calculate({...kingFixture,seed:73500},{binary:puffer});
+        if (!ticket.valid || !ticket.draw || ticket.coins !== 80 || JSON.stringify(ticket.proof) !== "[1,2,4,6,1]") throw Error("Puffer draw smoke test failed");
+      }
       const next=path.join(dir,"godot-next");
       await fs.copyFile(binary,next);
       await fs.copyFile(pack,next+".pck");
@@ -66,7 +81,7 @@ async function build() {
         if (!draw.valid || draw.coins !== coins || !draw.draw || JSON.stringify(draw.proof) !== JSON.stringify(proof))
           throw new Error(`Fish King Cup fixture failed for seed ${seed}.`);
       }
-      console.log("Both settlement runtimes passed.");
+      console.log("All configured settlement runtimes passed.");
     }
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
   const assets = JSON.parse(await fs.readFile(path.join(__dirname,"site-files.json"),"utf8"));
@@ -75,8 +90,9 @@ async function build() {
     if (name !== path.basename(name)) throw new Error("Invalid public asset.");
     await fs.copyFile(name,path.join("public",name));
   }
-  if (process.env.FISHDUEL_PRIVATE_PACK) await require("./stage_game.cjs")("public");
-  require("./stamp_release.cjs")("public", process.env.FISHDUEL_PRIVATE_PACK);
+  const ids = [process.env.FISHDUEL_PRIVATE_PACK, process.env.FISHDUEL_PUFFER_PACK].filter(Boolean);
+  for (const object of ids) await require("./stage_game.cjs")("public", object);
+  require("./stamp_release.cjs")("public", ids.length > 1 ? JSON.stringify(ids) : ids[0]);
 }
 build().catch(error=>{
   console.error("Settlement build failed:",error.code || error.name);

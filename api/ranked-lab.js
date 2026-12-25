@@ -54,7 +54,7 @@ async function healthy() {
   try {
     const r=await fetch('https://myfishking.vercel.app/api/game-content',{
       cache:'no-store',redirect:'error',signal:AbortSignal.timeout(2500)});
-    return r.ok && ['0.5.0','0.6.0'].includes((await r.json()).version) &&
+    return r.ok && ['0.5.0','0.6.0','0.7.0'].includes((await r.json()).version) &&
       performance.now()-started<2500;
   } catch {return false;}
 }
