@@ -64,6 +64,8 @@ class Exchange:
         self.study_part=None
         self.study_parts=[]
         self.contact_cache=None
+        self.toxin_part=self.stronger_part=self.toxin_cache=None
+        self.toxin_parts,self.stronger_parts=[],[]
         self.benchmark_part=None
         self.benchmark_parts=[]
         self.until=None
@@ -138,6 +140,13 @@ class Exchange:
                 raise ValueError('Missing hosted receipts')
             packet=dict(d,formula='relay',receipts=self.receipts,**self.frozen)
             packet['report']=dict(d['report'],transport='sealed-v1')
+            if 'toxin_trial' in packet['report']:
+                if self.toxin_cache and len(encoded(dict(packet,cache=self.toxin_cache)).encode())<=2350000:
+                    self.frozen['cache']=packet['cache']=self.toxin_cache
+                    print('One-time comparison verified',flush=True)
+                else:
+                    packet['report'].pop('toxin_trial')
+                    print('Optional comparison omitted for transfer budget',flush=True)
             if 'contact_trial' in packet['report']:
                 if self.contact_cache and len(encoded(dict(packet,cache=self.contact_cache)).encode())<=2350000:
                     self.frozen['cache']=packet['cache']=self.contact_cache
@@ -160,6 +169,10 @@ class Exchange:
         if phase>=5:
             raise ValueError('Unknown phase')
         if op=='commit':
+            if phase==0 and self.toxin_part is not None:
+                d=dict(d,toxin_trial=self.toxin_part)
+            if phase==1 and self.stronger_part is not None:
+                d=dict(d,toxin_extra=self.stronger_part)
             if phase==0 and self.study_part is not None:
                 d=dict(d,size_trial=self.study_part)
             if phase==0 and self.benchmark_part is not None:
@@ -181,6 +194,10 @@ class Exchange:
             rows.append([lane,item['payload']])
             self.receipts.append(dict(phase=phase,lane=lane,plan=item['plan'],
                 digest=digest(item['payload'].encode()),simulated=item['simulated'],reused=item['reused']))
+        if phase==0 and self.rules==60:
+            self.toxin_parts=[part.get('toxin_trial') for part in parts]
+        if phase==1 and self.lane==0 and self.rules==60:
+            self.stronger_parts=[part.get('toxin_extra') for part in parts]
         if phase==0 and self.lane==0:
             self.study_parts=[part.get('size_trial') for part in parts]
             self.benchmark_parts=[part.get('benchmark') for part in parts]

@@ -55,7 +55,7 @@ class Lab:
   self.bank={k:x for k,x in self.bank.items() if k[0]!='common_goldfish' or x.get('shape') and x.get('fin')}
   self.cards={key(x['card']):x['card'] for x in self.bank.values()}
  def run_engine(self,jobs,script='batch.gd',budget=None):
-  if script not in ('batch.gd','formula.gd','size_trial.gd','bite_trial.gd') and not (script in ('pair_probe.gd','contact_trial.gd') and self.rules==60):
+  if script not in ('batch.gd','formula.gd','size_trial.gd','bite_trial.gd') and not (script in ('pair_probe.gd','contact_trial.gd','toxin_trial.gd') and self.rules==60):
    raise ValueError('Unknown offline script')
   timeout=60+len(jobs)*15
   if budget is not None:timeout=min(timeout,budget)

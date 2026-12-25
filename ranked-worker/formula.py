@@ -334,13 +334,18 @@ def prepare(lab,state,source):
     if lab.rules==60 and not (study or bite):
         import contact_trial
         contact=contact_trial.prepare(lab,seq,cache,verified,state)
+    toxin=None
+    if lab.rules==60 and not (study or bite or contact) and state.get('engine')==lab.sha:
+        import toxin_trial
+        toxin=toxin_trial.prepare(lab,seq,cache,verified,state)
     saved=pack(state)
     record=dict(series=seq,engine=lab.sha,bank=bank,old=old,info=info,exchange=exchange,due=source['due'],
                 previous=source.get('previous'),seen=source.get('seen',[]))
     frozen=pack(dict(record,size_trial=study)) if study else pack(record)
     if bite:frozen=pack(dict(record,bite_trial=bite))
     if contact:frozen=pack(dict(record,contact_trial=contact))
-    if (study or bite or contact) and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
+    if toxin:frozen=pack(dict(record,toxin_trial=toxin))
+    if (study or bite or contact or toxin) and (len(frozen)>440000 or len(frozen)+len(saved)>1960000):
         frozen=pack(record)
     if len(frozen)+len(saved)>2000000:raise ValueError('Archive exceeds transfer budget')
     print('Prepared formula roster',seq,info['generated'],info['witnesses'],info['unconfirmed'],
@@ -402,6 +407,9 @@ class FormulaReview(Tournament):
             elif lab.rules==60 and state.get('single_edition') and frozen.get('contact_trial'):
                 import contact_trial
                 self.call.study_part=contact_trial.optional(lab,self.seq,frozen['contact_trial'],lane)
+        if lab.rules==60 and state.get('single_edition') and frozen.get('toxin_trial'):
+            import toxin_trial
+            self.call.toxin_part=toxin_trial.optional(lab,self.seq,frozen['toxin_trial'],lane)
 
     def screen(self):
         refs={s:self.ids[s][:2] for s in self.sp}
@@ -411,6 +419,10 @@ class FormulaReview(Tournament):
         self.counts.append(0)
         data=self.assign(0,jobs)
         self.counts.pop(0)
+        if self.lab.rules==60 and self.frozen.get('toxin_trial'):
+            import toxin_trial
+            self.call.stronger_part=toxin_trial.optional(self.lab,self.seq,self.frozen['toxin_trial'],
+                                                         self.lane,self.call.toxin_parts)
         return self.rank(self.ids,refs,seeds,data)
 
     def qualify(self,s,ranks):
@@ -441,6 +453,9 @@ class FormulaReview(Tournament):
             elif self.lab.rules==60 and self.frozen.get('contact_trial'):
                 import contact_trial
                 contact_trial.finish(self.lab,self.seq,self.frozen['contact_trial'],self.call,report)
+        if self.lane==0 and self.lab.rules==60 and self.frozen.get('toxin_trial'):
+            import toxin_trial
+            toxin_trial.finish(self.lab,self.seq,self.frozen['toxin_trial'],self.call,report)
         return report
 
     def precision_plan(self,picks):
