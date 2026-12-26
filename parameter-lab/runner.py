@@ -7,7 +7,7 @@ import time
 import json
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-from study import ROOT, ENGINE, Comparison, manifest, reference, require
+from study import ROOT, engine_for, Comparison, manifest, reference, require
 from worker import encoded, digest
 from private_exchange import open_referee
 from report import report
@@ -59,7 +59,7 @@ def prepare(plan, directory):
         records[label] = item
     panel, baseline = reference(plan, records)
     c = Comparison(plan, panel, baseline)
-    open_referee(directory/'engine.pck', ENGINE)
+    open_referee(directory/'engine.pck', engine_for(plan))
     (directory/'task.json').write_text(encoded([plan, panel, baseline]), encoding='utf-8')
     print('Validated reference and paired seeds. New games:', c.new,
           'Reused:', c.count*len(c.settings)-c.new, flush=True)
@@ -91,7 +91,7 @@ def execute(jobs, directory):
 
 def simulate(plan, directory):
     require('LAB_PRIVATE_KEY' not in os.environ and 'GH_TOKEN' not in os.environ)
-    require(digest((directory/'engine.pck').read_bytes()) == ENGINE)
+    require(digest((directory/'engine.pck').read_bytes()) == engine_for(plan))
     archived, panel, baseline = json.loads((directory/'task.json').read_bytes())
     require(plan == archived)
     c = Comparison(plan, panel, baseline)
@@ -135,6 +135,9 @@ if __name__ == '__main__':
         plan = manifest(PLAN)
         {'download':download, 'prepare':prepare, 'simulate':simulate,
          'finalize':finalize}[step](plan, folder)
+        if step == 'download':
+            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+                print('referee=' + engine_for(plan), file=f)
     except Exception as exc:
         print('Stopped without publishing partial results.', step, type(exc).__name__, flush=True)
         sys.exit(1)

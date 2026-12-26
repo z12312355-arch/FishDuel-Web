@@ -24,6 +24,7 @@ jobs:
             /parameter-lab/
             /ranked-worker/
       - name: Read the pinned encrypted records
+        id: records
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -B -X utf8 parameter-lab/runner.py download
@@ -31,7 +32,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: .lab-sealed/referee.bin
-          key: referee-sealed-v1-2e878c037ffeb2a35c66e59eff22aa32f388cc345ec1666b0a9955da1194e652
+          key: referee-sealed-v1-${{ steps.records.outputs.referee }}
           fail-on-cache-miss: true
       - name: Validate the reference and paired schedule
         env:

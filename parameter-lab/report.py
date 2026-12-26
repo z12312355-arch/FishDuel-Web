@@ -45,6 +45,9 @@ def delta(base, trial, comparisons, repetitions=20000):
 
 
 def setting(k, v):
+    if k == 'puffer_option':
+        return {'rush':'猛衝', 'guard_cap10':'鼓刺防禦（反傷上限 10 點）',
+                'guard_uncapped':'鼓刺防禦（反傷無上限）'}[v]
     if k in FIELDS:
         return f'{FIELDS[k]} {v:g}'
     kind, name = k.split('.')
@@ -73,7 +76,10 @@ def report(data, repetitions=20000):
         games = n*2*len(names)
         tide = card['ultimate_id'] == 'toxic_tide'
         puffer = card['species'] == 'pufferfish'
-        body += ['', '## '+title, '', '、'.join([*card['skill_ids'],card['ultimate_id']]), '',
+        guard = 'puffer_option' in data['settings']['A']
+        loadout = ('固定毒喙和毒潮吐息。第一招及反傷上限依組別套用。' if guard else
+                   '、'.join([*card['skill_ids'],card['ultimate_id']]))
+        body += ['', '## '+title, '', loadout, '',
                  '| 組別 | 來源 | 勝／和／敗 | 勝率 | 保守區間 | 與 A 差距（百分點） | 差距估計區間（百分點） |',
                  '|---|---|---:|---:|---:|---:|---:|']
         for a in arms:
@@ -101,6 +107,15 @@ def report(data, repetitions=20000):
                 body.append(f"| {right} 減 {left} | {'、'.join(fields)} | {change} | {span} |")
         if not puffer:
             continue
+        if guard:
+            body += ['', '### 反刺實際傷害', '',
+                     '| 組別 | 反刺次數 | 每次平均扣血 | 單次扣血超過 10 點 |',
+                     '|---|---:|---:|---:|']
+            for a in arms:
+                count,cents,over = [sum(col) for col in zip(*(c['spikes'] for c in rows[a].values()), strict=True)]
+                mean = f'{cents/(count*100):.2f}' if count else '—'
+                body.append(f'| {a} | {count} | {mean} | {over} |')
+            body += ['', '反刺傷害按護盾吸收及剩餘體力結算。下表的上限是兩層中毒上限。']
         body += ['', '| 組別 | 毒喙命中次數 | 成功施毒層數 | 每場實扣毒傷 | 兩層場數 | 兩層率 | 被上限擋下的場數／次數 |',
                  '|---|---:|---:|---:|---:|---:|---:|']
         for a, v in totals.items():
@@ -113,13 +128,13 @@ def report(data, repetitions=20000):
                 body.append(f'| {a} | {v[7]} | {v[8]} | {v[9]} | {v[10]} | {v[11]} | {pct(count,v[7])} | {pct(count,v[9])} | {v[14]} | {v[12]} |')
         else:
             body += ['', '未帶毒潮吐息，引爆率不適用。']
-        body += ['', '| 對手 | 組別 | 勝率 | 引爆／施放 | 引爆／命中 | 兩層中毒率 | 兩層引爆次數 |',
-                 '|---|---|---:|---:|---:|---:|---:|']
+        body += ['', '| 對手 | 組別 | 勝率 | 施放 | 命中 | 引爆 | 引爆／施放 | 引爆／命中 | 兩層中毒率 | 兩層引爆次數 |',
+                 '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
         for s in names:
             for a in arms:
                 v=rows[a][s]['totals']
                 count=v[10]+v[11]
-                body.append(f"| {LABELS[s]} | {a} | {pct(v[0],4*n)} | {pct(count,v[7])} | {pct(count,v[9])} | {pct(v[15],2*n)} | {v[11] if tide else '—'} |")
+                body.append(f"| {LABELS[s]} | {a} | {pct(v[0],4*n)} | {v[7]} | {v[9]} | {count} | {pct(count,v[7])} | {pct(count,v[9])} | {pct(v[15],2*n)} | {v[11] if tide else '—'} |")
     body += ['', '## 判讀範圍', '',
              '兩層率是整場曾同時疊滿兩層的比例。引爆計入命中時已有毒的吐息，包括直接擊倒的命中。未施放或未命中的分母以橫線表示。',
              f'整體勝率區間用 Hoeffding 界限。差距按對手分層，保留種子、站位及組別的配對關係，重抽 {repetitions:,} 次，'

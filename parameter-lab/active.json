@@ -1,10 +1,17 @@
 {
   "schema": 1,
-  "id": "puffer-tide-24-01",
-  "source": {"kind": "experiment", "run": 51886170175, "attempt": 1, "baseline": "D"},
-  "defaults": {"poison_damage": 3, "poison_seconds": 8, "tide_per_layer": 10, "cooldown.toxic_beak": 5},
+  "id": "puffer-guard-01",
+  "referee": "tide24",
+  "source": {
+    "kind": "review", "run": 51894641642, "attempt": 1,
+    "species": "pufferfish", "subjects": [97],
+    "opponents": {"common_goldfish": 98, "shark": 128, "sunfish": 131, "swordfish": 90, "electric_eel": 90},
+    "start": 1846300000, "seeds": 256
+  },
+  "defaults": {"puffer_option": "rush", "poison_damage": 3, "poison_seconds": 8, "tide_per_layer": 24, "cooldown.toxic_beak": 5},
   "arms": {
     "A": {},
-    "B": {"tide_per_layer": 24}
+    "B": {"puffer_option": "guard_cap10"},
+    "C": {"puffer_option": "guard_uncapped"}
   }
 }

@@ -8,6 +8,9 @@ class Replay extends BattleSimulation:
 	var poison_seconds := BattleConfig.PUFFER_POISON_TICKS
 	var reached_two := false
 	var capped_attempts := 0
+	var spikes := 0
+	var spike_damage := 0.0
+	var over_ten := 0
 	var invalid := false
 	# One puffer per match. Read layers before the resolver can consume them.
 	var tide_layers := 0
@@ -26,6 +29,10 @@ class Replay extends BattleSimulation:
 
 	func _emit(type: BattleEvent.Type, actor: int, target: int, payload: Dictionary) -> void:
 		super._emit(type, actor, target, payload)
+		if actor == subject and type == BattleEvent.Type.PUFFER_EFFECT and payload.get("effect","") == "spike":
+			spikes += 1
+			spike_damage += float(payload.damage)
+			over_ten += int(float(payload.damage) > 10.0)
 		if actor == subject and type == BattleEvent.Type.PUFFER_EFFECT and payload.get("effect","") == "toxin" and int(payload.layers) == 2:
 			reached_two = true
 		if actor != subject or type not in [BattleEvent.Type.ULTIMATE_START, BattleEvent.Type.ULTIMATE_HIT]:
@@ -102,6 +109,19 @@ class Replay extends BattleSimulation:
 		poison_seconds = int(values.get("poison_seconds", BattleConfig.PUFFER_POISON_TICKS))
 		per_layer = int(values.get("tide_per_layer", BattleConfig.PUFFER_TIDE_PER_LAYER))
 		var fish := a if side == 0 else b
+		if values.has("puffer_option"):
+			var option := str(values.puffer_option)
+			var rush := option == "rush"
+			if (option not in ["rush", "guard_cap10", "guard_uncapped"]
+					or fish.species_id != FishSpecies.PUFFER or fish.get("uncapped_spikes") != true
+					or fish.ultimate.kind != FishUltimate.Kind.TOXIC_TIDE
+					or fish.technique_of(BattleTechnique.Kind.TOXIC_BEAK) == null
+					or fish.technique_of(BattleTechnique.Kind.COMMITTED_RUSH if rush else BattleTechnique.Kind.PUFF_GUARD) == null):
+				invalid = true
+				return
+			# Exercise the referee's existing legacy cap without changing other snapshot flags.
+			if option == "guard_cap10":
+				fish.set("uncapped_spikes", false)
 		fish.attack *= float(values.get("attack_factor",1.0))
 		fish.defense *= float(values.get("defense_factor",1.0))
 		if values.has("ultimate_factor"):
@@ -129,16 +149,19 @@ class Replay extends BattleSimulation:
 		_setup(a,b)
 
 
-# The only supported engine is pinned before the pack is opened. Preserve
+# The selected engine is pinned before the pack is opened. Preserve
 # FriendService's ranked construction including tail, inherited shape and care.
-static func snapshot(card: Dictionary) -> BattleFishSnapshot:
+static func snapshot(card: Dictionary, option := "") -> BattleFishSnapshot:
 	var dev := DevelopmentConfig.defaults()
 	var fish := FishFactory.create_baseline(GameConfig.new(),card.species,card.name,card.id,dev,card.size)
 	fish.color_id = int(card.color)
 	fish.inherited_tail = int(card.get("tail",-1))
 	for kind in RaisingAttribute.COUNT:
 		fish.raising.attributes[kind] = float(card.attributes[kind])
-	for id in card.skill_ids:
+	for i in card.skill_ids.size():
+		var id := str(card.skill_ids[i])
+		if option == "rush" and i == 0 and id == "puff_guard":
+			id = "committed_rush"
 		fish.raising.final_skill_ids.append(id)
 	fish.raising.ultimate_id = card.ultimate_id
 	fish.raising.freeze(fish.congenital)
@@ -182,7 +205,10 @@ func execute() -> void:
 	for job in batch:
 		var sim := Replay.new()
 		var side := int(job.side)
-		sim.prepare(snapshot(job.home),snapshot(job.away),int(job.seed),side,job.params)
+		var option := str(job.params.get("puffer_option",""))
+		var home := snapshot(job.home,option if side == 0 else "")
+		var away := snapshot(job.away,option if side == 1 else "")
+		sim.prepare(home,away,int(job.seed),side,job.params)
 		if sim.invalid or sim.combatant(side).snapshot.simulation_rules_version != 60:
 			quit(2)
 			return
@@ -193,6 +219,9 @@ func execute() -> void:
 		var row := stats(sim,side)
 		row.append_array(sim.tide_stats())
 		row.append_array([int(sim.reached_two),int(sim.capped_attempts > 0),sim.capped_attempts])
-		output.store_line(JSON.stringify([job.serial,int(job.seed),side,row]))
+		var result := [job.serial,int(job.seed),side,row]
+		if not option.is_empty():
+			result.append([sim.spikes,roundi(sim.spike_damage * 100.0),sim.over_ten])
+		output.store_line(JSON.stringify(result))
 	output.close()
 	quit(0)

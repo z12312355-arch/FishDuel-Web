@@ -14,6 +14,8 @@ import toxin_trial as classic
 from worker import key
 
 ENGINE = classic.ENGINE
+TIDE24 = 'c24047b07a1b6ea8da68e1de84013675aa440db1ff1c0f8c5cf920d11a8e4402'
+PUFFER_OPTIONS = ('rush', 'guard_cap10', 'guard_uncapped')
 FIELDS = classic.FIELDS + classic.TIDE_FIELDS + classic.DURATION_FIELDS
 LIMIT = 10240
 DURATION_V3 = dict(poison_damage=3, poison_seconds=6, tide_per_layer=10,
@@ -34,9 +36,20 @@ def unique(items):
     return dict(items)
 
 
+def engine_for(plan):
+    # Keep old studies on their original referee. Never combine results across pins.
+    if 'referee' not in plan:
+        return ENGINE
+    require(plan['referee'] == 'tide24' and plan['source']['kind'] != 'duration-v3')
+    return TIDE24
+
+
 def params(values):
     require(type(values) is dict)
     for field, value in values.items():
+        if field == 'puffer_option':
+            require(value in PUFFER_OPTIONS)
+            continue
         require(type(value) in (int, float) and math.isfinite(value))
         if field in LIMITS:
             low, high = LIMITS[field]
@@ -52,7 +65,8 @@ def params(values):
 
 def manifest(path):
     plan = json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
-    require(set(plan) == {'schema', 'id', 'source', 'defaults', 'arms'} and plan['schema'] == 1)
+    require(set(plan)-{'referee'} == {'schema', 'id', 'source', 'defaults', 'arms'} and plan['schema'] == 1)
+    engine_for(plan)
     require(re.fullmatch('[a-z][a-z0-9-]{1,47}', plan['id']))
     source = plan['source']
     require(type(source['run']) is int and source['run'] > 0)
@@ -85,13 +99,13 @@ def reference(plan, records):
     kind = source['kind']
     if kind == 'experiment':
         prior = records['experiment']
-        require(prior['engine'] == ENGINE and prior['schema'] == 1)
+        require(prior['engine'] == engine_for(plan) and prior['schema'] == 1)
         require(prior['run'] == source['run'] and prior['attempt'] == source['attempt'])
         tag = source['baseline']
         require(prior['settings'][tag] == plan['defaults'], 'Changed baseline')
         return prior['panel'], prior['results'][tag]
     roster = formula.unpack(records['roster']['roster'])
-    require(roster['engine'] == ENGINE)
+    require(roster['engine'] == engine_for(plan))
     if kind == 'review':
         def get_card(s, v):
             entry = roster['bank'][s][str(v)]
@@ -136,19 +150,31 @@ def effective(values, card):
     return applicable
 
 
-def validate_cell(c, n, settings):
+def validate_cell(c, n, settings, engine=ENGINE):
+    if 'puffer_option' in settings:
+        validate_spikes(c['spikes'], settings['puffer_option'])
     pairs, totals = c['pairs'], c['totals']
     require(len(pairs) == n and all(type(x) is int and 0 <= x <= 4 for x in pairs))
     require(len(totals) == len(FIELDS) and all(type(x) is int and x >= 0 for x in totals))
     (pts, draws, stacks, ticks, cents, used, _, casts, poisoned, hits, one, two,
      lethal, blocked, expired, double, rejected, attempts) = totals
     require(sum(pairs) == pts and draws <= pts <= 4*n-draws and (pts-draws) % 2 == 0)
-    require(ticks <= settings.get('poison_seconds', 3)*stacks and
-            cents <= ticks*settings.get('poison_damage', 2)*100)
+    require(ticks <= settings.get('poison_seconds', 8 if engine == TIDE24 else 3)*stacks and
+            cents <= ticks*settings.get('poison_damage', 3 if engine == TIDE24 else 2)*100)
     require(hits <= casts and poisoned <= casts and one+two+expired <= hits and expired <= poisoned)
     require(lethal+blocked <= one+two and one+two-lethal-blocked <= used <= one+2*two-lethal-blocked)
     require(rejected <= double <= n*2 and attempts >= rejected and bool(attempts) == bool(rejected))
     require(stacks >= 2*double and (not two or double))
+
+
+def validate_spikes(row, option):
+    require(len(row) == 3 and all(type(v) is int and v >= 0 for v in row))
+    count, cents, over = row
+    require(over <= count and (count > 0 or cents == 0))
+    if option == 'rush':
+        require(count == 0)
+    if option != 'guard_uncapped':
+        require(over == 0 and cents <= 1000*count)
 
 
 class Comparison:
@@ -163,6 +189,13 @@ class Comparison:
         require(all(set(self.names) == set(SPECIES)-{c['species']} for c in self.subjects))
         require((baseline is None) == (plan['source']['kind'] == 'review'))
         self.settings = {a: params({**plan['defaults'], **plan['arms'][a]}) for a in sorted(plan['arms'])}
+        self.engine = engine_for(plan)
+        if any('puffer_option' in v for v in self.settings.values()):
+            require(self.engine == TIDE24 and all('puffer_option' in v for v in self.settings.values()))
+            require(all(c['species'] == 'pufferfish' and c['skill_ids'] == ['puff_guard','toxic_beak']
+                        and c['ultimate_id'] == 'toxic_tide' for c in self.subjects))
+            require(all(not any(k.endswith(('.puff_guard','.committed_rush')) for k in v)
+                        for v in self.settings.values()))
         self.results = {a: [] for a in self.settings}
         self.schedule, self.origin = [], {}
         seen = []
@@ -178,13 +211,15 @@ class Comparison:
                     row, origin = baseline[i], 'archive'
                     require(set(row) == set(self.names))
                     for c in row.values():
-                        validate_cell(c, self.n, applied)
+                        validate_cell(c, self.n, applied, self.engine)
                 elif match:
                     row, origin = self.results[match][i], match
                 else:
                     row, origin = {}, 'new'
                     for j, s in enumerate(self.names):
                         row[s] = dict(totals=[0]*len(FIELDS), pairs=[0]*self.n)
+                        if 'puffer_option' in applied:
+                            row[s]['spikes'] = [0, 0, 0]
                         self.schedule.append((arm, i, j, applied))
                 self.results[arm].append(row)
                 self.origin[arm].append(origin)
@@ -213,14 +248,20 @@ class Comparison:
         done = 0
         for jobs, results in zip(self.batches(), execute(self.batches()), strict=True):
             for job, result in zip(jobs, results, strict=True):
-                require(result[:3] == [done, job['seed'], job['side']] and len(result) == 4, 'Unpaired result')
+                option = job['params'].get('puffer_option')
+                require(result[:3] == [done, job['seed'], job['side']] and
+                        len(result) == (5 if option else 4), 'Unpaired result')
                 index, seed_idx = divmod(done//2, self.n)
                 arm, i, j, values = self.schedule[index]
-                seconds = values.get('poison_seconds', 3)
+                seconds = values.get('poison_seconds', 8 if self.engine == TIDE24 else 3)
                 require(result[3][2] <= seconds*result[3][1])
-                metrics = classic.scores(result[3], job['side'], 1, values.get('poison_damage', 2),
+                power = values.get('poison_damage', 3 if self.engine == TIDE24 else 2)
+                metrics = classic.scores(result[3], job['side'], 1, power,
                                          details=True, seconds=max(4, seconds))
                 cell = self.results[arm][i][self.names[j]]
+                if option:
+                    validate_spikes(result[4], option)
+                    cell['spikes'] = [x+y for x,y in zip(cell['spikes'], result[4], strict=True)]
                 cell['pairs'][seed_idx] += metrics[0]
                 cell['totals'] = [x+y for x,y in zip(cell['totals'],metrics,strict=True)]
                 done += 1
@@ -228,7 +269,7 @@ class Comparison:
         for arm, rows in self.results.items():
             for group in rows:
                 for c in group.values():
-                    validate_cell(c, self.n, self.settings[arm])
-        return dict(schema=1, id=self.plan['id'], engine=ENGINE, source=self.plan['source'], panel=self.panel,
+                    validate_cell(c, self.n, self.settings[arm], self.engine)
+        return dict(schema=1, id=self.plan['id'], engine=self.engine, source=self.plan['source'], panel=self.panel,
                     settings=self.settings, fields=FIELDS, games=done, per_arm=self.count,
                     reused=self.count*len(self.settings)-done, origin=self.origin, results=self.results)
