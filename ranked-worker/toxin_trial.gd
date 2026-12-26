@@ -3,6 +3,9 @@ extends SceneTree
 # Internal what-if replay only. No writes to the referee, saved fish or rating pool.
 class ToxinReplay extends BattleSimulation:
 	var tick_power := 2
+	var poison_seconds := 3
+	var reached_two := false
+	var capped_attempts := 0
 	var invalid := false
 	# One puffer per match. Read layers before the resolver can consume them.
 	var tide_layers := 0
@@ -21,7 +24,9 @@ class ToxinReplay extends BattleSimulation:
 
 	func _emit(type: BattleEvent.Type, actor: int, target: int, payload: Dictionary) -> void:
 		super._emit(type, actor, target, payload)
-		if tick_power != 4 or type not in [BattleEvent.Type.ULTIMATE_START, BattleEvent.Type.ULTIMATE_HIT]:
+		if type == BattleEvent.Type.PUFFER_EFFECT and payload.get("effect","") == "toxin" and int(payload.layers) == 2:
+			reached_two = true
+		if (tick_power != 4 and poison_seconds == 3) or type not in [BattleEvent.Type.ULTIMATE_START, BattleEvent.Type.ULTIMATE_HIT]:
 			return
 		if payload.get("kind", -1) != FishUltimate.Kind.TOXIC_TIDE:
 			return
@@ -38,6 +43,24 @@ class ToxinReplay extends BattleSimulation:
 				bonus_ko += int(payload.remaining <= 0.0)
 				bonus_blocked += int(payload.damage <= 0.0)
 
+	func _toxin(target: BattleCombatant) -> void:
+		# Count only live applications rejected solely by the two-layer limit.
+		if target.toxins.size() >= BattleConfig.PUFFER_POISON_LAYERS and target.health > 0.0 and _pending_winner < 0:
+			capped_attempts += 1
+		super._toxin(target)
+
+	func _tick_toxins(target: BattleCombatant) -> void:
+		if poison_seconds == BattleConfig.PUFFER_POISON_TICKS:
+			super._tick_toxins(target)
+			return
+		# Preserve the referee's order: each layer ticks independently, then expires.
+		for i in range(target.toxins.size()-1, -1, -1):
+			var age := _tick - target.toxins[i]
+			if age > 0 and age % BattleConfig.PUFFER_POISON_PERIOD == 0:
+				_secondary(opponent_of(target.index), target, BattleConfig.PUFFER_POISON_DAMAGE, false)
+			if age >= BattleConfig.PUFFER_POISON_PERIOD * poison_seconds:
+				target.toxins.remove_at(i)
+
 	func _secondary(source: BattleCombatant, target: BattleCombatant, amount: float, spike: bool) -> float:
 		if not spike and source.snapshot.species_id == FishSpecies.PUFFER:
 			if not is_equal_approx(amount, BattleConfig.PUFFER_POISON_DAMAGE):
@@ -50,7 +73,7 @@ class ToxinReplay extends BattleSimulation:
 		var spec := attacker.snapshot.ultimate
 		if spec.kind == FishUltimate.Kind.TOXIC_TIDE:
 			tide_layers = defender.toxins.size()
-		if tick_power == 2 or spec.kind != FishUltimate.Kind.TOXIC_TIDE or defender.toxins.is_empty():
+		if (tick_power == 2 and poison_seconds == 3) or spec.kind != FishUltimate.Kind.TOXIC_TIDE or defender.toxins.is_empty():
 			super._resolve_ultimate_hit(attacker, defender, hit_count, inherited_contact, hit_index)
 			return
 		# Insert just the extra per-layer base power at the same point as the
@@ -64,12 +87,13 @@ class ToxinReplay extends BattleSimulation:
 		super._resolve_ultimate_hit(attacker, defender, hit_count, inherited_contact, hit_index)
 		spec.damage = original
 
-	func replay(a: BattleFishSnapshot, b: BattleFishSnapshot, battle_seed: int, power: int) -> void:
+	func replay(a: BattleFishSnapshot, b: BattleFishSnapshot, battle_seed: int, power: int, seconds: int = 3) -> void:
 		config = BattleConfig.new()
 		seed_value = battle_seed
 		_rng.seed = seed_value
 		record_timeline = true
 		tick_power = power
+		poison_seconds = seconds
 		_setup(a, b)
 		run()
 
@@ -100,6 +124,18 @@ static func stats(sim: BattleSimulation, side: int) -> Array:
 	return [sim.result.winner_index, applied, ticks, roundi(damage * 100.0), consumed, beak]
 
 
+static func matching_arms(received: Array, expected: Array) -> bool:
+	# JSON numbers arrive as floats. Compare their values, without truncation.
+	if received.size() != expected.size():
+		return false
+	for i in expected.size():
+		if not (received[i] is Array) or received[i].size() != 2:
+			return false
+		for j in 2:
+			if typeof(received[i][j]) not in [TYPE_FLOAT, TYPE_INT] or float(received[i][j]) != float(expected[i][j]):
+				return false
+	return true
+
 func execute() -> void:
 	if BattleConfig.PUFFER_POISON_DAMAGE != 2.0 or BattleConfig.PUFFER_TIDE_PER_LAYER != 8.0 or BattleConfig.PUFFER_POWERS[1] != 1.25:
 		quit(2)
@@ -115,7 +151,8 @@ func execute() -> void:
 		var token := JSON.stringify([job.home,job.away])
 		var initial: Array = []
 		var reference: BattleSimulation
-		if power == 3 or not saved.has(token):
+		var durations: Array = job.get("durations", [])
+		if (power == 3 and durations.is_empty()) or not saved.has(token):
 			reference = FriendService.simulate_match(job,true)
 			if reference == null or reference.result == null:
 				quit(3)
@@ -132,6 +169,26 @@ func execute() -> void:
 			if same.invalid or same.result.ticks != reference.result.ticks or stats(same,side) != initial:
 				quit(5)
 				return
+		if not durations.is_empty():
+			var expected := [[2,6],[3,5]] if power == 3 else [[3,6]]
+			if not matching_arms(durations, expected):
+				quit(7)
+				return
+			var variants := []
+			for arm in expected:
+				var trial := ToxinReplay.new()
+				trial.replay(cards[0],cards[1],battle_seed,arm[0],arm[1])
+				if trial.invalid or trial.result == null:
+					quit(8)
+					return
+				var counters := stats(trial,side)
+				counters.append_array(trial.tide_stats())
+				counters.append(int(trial.reached_two))
+				counters.append(int(trial.capped_attempts > 0))
+				counters.append(trial.capped_attempts)
+				variants.append(counters)
+			output.store_line(JSON.stringify([battle_seed,side,power,variants]))
+			continue
 		var changed := ToxinReplay.new()
 		changed.replay(cards[0],cards[1],battle_seed,power)
 		if changed.invalid or changed.result == null:

@@ -198,6 +198,18 @@ jobs:
       - name: Install locked GitHub artifact client
         working-directory: ranked-worker/exchange
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Restore the encrypted six-fish trial reference
+        if: inputs.trial && matrix.lane == 0 && github.run_number > 506 && github.run_number <= 522
+        id: duration_reference
+        continue-on-error: true
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/inputs.bin
+          key: formula-sealed-v1-60-51785348334-1
+      - name: Keep the trial reference separate from current inputs
+        if: steps.duration_reference.outputs.cache-hit == 'true'
+        run: mv .lab-sealed/inputs.bin .lab-sealed/duration-reference.bin
+        continue-on-error: true
       - name: Restore this edition's sealed inputs
         if: matrix.lane == 0
         continue-on-error: true
