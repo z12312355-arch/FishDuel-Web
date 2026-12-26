@@ -1,12 +1,10 @@
 {
   "schema": 1,
-  "id": "puffer-interval-01",
-  "source": {"kind": "duration-v3", "run": 51877963392, "attempt": 1},
-  "defaults": {"poison_damage": 3, "poison_seconds": 6, "tide_per_layer": 10, "cooldown.toxic_beak": 7.5},
+  "id": "puffer-tide-24-01",
+  "source": {"kind": "experiment", "run": 51886170175, "attempt": 1, "baseline": "D"},
+  "defaults": {"poison_damage": 3, "poison_seconds": 8, "tide_per_layer": 10, "cooldown.toxic_beak": 5},
   "arms": {
     "A": {},
-    "B": {"poison_seconds": 8},
-    "C": {"cooldown.toxic_beak": 5},
-    "D": {"poison_seconds": 8, "cooldown.toxic_beak": 5}
+    "B": {"tide_per_layer": 24}
   }
 }
