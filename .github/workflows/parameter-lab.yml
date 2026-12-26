@@ -1,0 +1,66 @@
+name: Isolated parameter comparison
+on:
+  push:
+    branches: [main]
+    paths: ['parameter-lab/active.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: isolated-parameter-comparison
+  cancel-in-progress: false
+
+jobs:
+  comparison:
+    if: github.repository == 'z12312355-arch/FishDuel-Web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /parameter-lab/
+            /ranked-worker/
+      - name: Read the pinned encrypted records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B -X utf8 parameter-lab/runner.py download
+      - name: Restore the existing offline referee only
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: .lab-sealed/referee.bin
+          key: referee-sealed-v1-2e878c037ffeb2a35c66e59eff22aa32f388cc345ec1666b0a9955da1194e652
+          fail-on-cache-miss: true
+      - name: Validate the reference and paired schedule
+        env:
+          LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
+        run: python3 -B -X utf8 parameter-lab/runner.py prepare
+      - name: Verify the isolated runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/godot.zip"
+          curl --proto '=https' --proto-redir '=https' --location --fail --silent --show-error --retry 3 -o "$archive" \
+            https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_linux.x86_64.zip
+          echo "c7ff14fd28472c8d4f193043de30278dcf7e5241a1dcf7566b02e27addaa33ba  $archive" | sha256sum --check
+          unzip -pq "$archive" Godot_v4.7.1-stable_linux.x86_64 > "$RUNNER_TEMP/godot"
+          chmod 700 "$RUNNER_TEMP/godot"
+          echo "LAB_GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+      - name: Run the parameter comparison offline
+        run: python3 -B -X utf8 parameter-lab/runner.py simulate
+      - name: Check and seal the report
+        env:
+          LAB_PRIVATE_KEY: ${{ secrets.LAB_SEALED_WORKSPACE_V1 }}
+        run: python3 -B -X utf8 parameter-lab/runner.py finalize
+      - name: Store the private report and reusable comparison
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/lab-comparison/publish/report.cms
+            ${{ runner.temp }}/lab-comparison/publish/bundle.bin
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
