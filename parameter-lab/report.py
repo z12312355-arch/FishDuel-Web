@@ -45,6 +45,10 @@ def delta(base, trial, comparisons, repetitions=20000):
 
 
 def setting(k, v):
+    if k == 'guard_reduction':
+        return f'鼓刺減傷 {v:g}%'
+    if k == 'cooldown.puff_guard':
+        return f'鼓刺冷卻 {v:g} 秒'
     if k == 'puffer_option':
         return {'rush':'猛衝', 'guard_cap10':'鼓刺防禦（反傷上限 10 點）',
                 'guard_uncapped':'鼓刺防禦（反傷無上限）'}[v]
@@ -68,7 +72,11 @@ def report(data, repetitions=20000):
             '', f"來源工作 {data['source']['run']}-{data['source']['attempt']}。"
             f'每個對局使用相同的 {n} 個種子，交換站位共 {2*n} 場。各魚種等權，和局算半勝。', '']
     for a in arms:
-        body.append(f"- **{a}** "+('、'.join(setting(k,v) for k,v in sorted(data['settings'][a].items())) or '原裁判數值'))
+        settings = dict(data['settings'][a])
+        if settings.get('puffer_option') in ('guard_uncapped','guard_cap10'):
+            settings.setdefault('cooldown.puff_guard',6)
+            settings.setdefault('guard_reduction',35)
+        body.append(f"- **{a}** "+('、'.join(setting(k,v) for k,v in sorted(settings.items())) or '原裁判數值'))
     for i, card in enumerate(p['subjects']):
         title = f"{LABELS[card['species']]} #{p['ids'][i]}"
         rows = {a: data['results'][a][i] for a in arms}
@@ -77,7 +85,7 @@ def report(data, repetitions=20000):
         tide = card['ultimate_id'] == 'toxic_tide'
         puffer = card['species'] == 'pufferfish'
         guard = 'puffer_option' in data['settings']['A']
-        loadout = ('固定毒喙和毒潮吐息。第一招及反傷上限依組別套用。' if guard else
+        loadout = ('固定毒喙和毒潮吐息。第一招及參數依組別套用。' if guard else
                    '、'.join([*card['skill_ids'],card['ultimate_id']]))
         body += ['', '## '+title, '', loadout, '',
                  '| 組別 | 來源 | 勝／和／敗 | 勝率 | 保守區間 | 與 A 差距（百分點） | 差距估計區間（百分點） |',

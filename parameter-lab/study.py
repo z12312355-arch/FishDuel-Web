@@ -50,6 +50,9 @@ def params(values):
         if field == 'puffer_option':
             require(value in PUFFER_OPTIONS)
             continue
+        if field == 'guard_reduction':
+            require(type(value) is int and value == 25)
+            continue
         require(type(value) in (int, float) and math.isfinite(value))
         if field in LIMITS:
             low, high = LIMITS[field]
@@ -194,8 +197,13 @@ class Comparison:
             require(self.engine == TIDE24 and all('puffer_option' in v for v in self.settings.values()))
             require(all(c['species'] == 'pufferfish' and c['skill_ids'] == ['puff_guard','toxic_beak']
                         and c['ultimate_id'] == 'toxic_tide' for c in self.subjects))
-            require(all(not any(k.endswith(('.puff_guard','.committed_rush')) for k in v)
+            require(all(not any(k.endswith('.committed_rush') or
+                            (k.endswith('.puff_guard') and k != 'cooldown.puff_guard') for k in v)
                         for v in self.settings.values()))
+        for v in self.settings.values():
+            if 'guard_reduction' in v or 'cooldown.puff_guard' in v:
+                require(self.engine == TIDE24 and v.get('puffer_option') == 'guard_uncapped')
+                require(v.get('cooldown.puff_guard', 7) == 7)
         self.results = {a: [] for a in self.settings}
         self.schedule, self.origin = [], {}
         seen = []
