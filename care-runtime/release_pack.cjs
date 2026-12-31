@@ -3,7 +3,7 @@
 const {createHash,createCipheriv,createDecipheriv,hkdfSync,randomBytes}=require("node:crypto");
 const fs=require("node:fs/promises");
 const path=require("node:path");
-const expected="57f2bc6f4b82e9c104798771beb7c959414f3c51b3a1d95d76b16600bbb80e99";
+const expected="a33be3341bc10d6c54c7d4a5e2e03932b15da245fa72ab310d5e613d89b692ea";
 const valid=bytes=>createHash("sha256").update(bytes).digest("hex")===expected;
 
 // Vercel persists .vercel/cache across builds, outside the function and public site.

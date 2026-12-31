@@ -116,7 +116,9 @@ module.exports=async function handler(req,res) {
     if (op==='state' && (rules===59 || (rules===60 && data.cache_seed===result.engine)) &&
         data.cached!==true && !result.skip && !result.done) {
       if (rules===60 && !/^[0-9a-f]{64}$/.test(result.engine)) throw Error('unverified trial');
-      const file=rules===60 ? 'fishduel-release/engine-'+result.engine.slice(0,16)+'.pck' : process.env.FISHDUEL_PRIVATE_REFEREE;
+      // Challenge routes have their own referee release. Keep the approved lab engine.
+      if (rules===59 && result.engine!=='57f2bc6f4b82e9c104798771beb7c959414f3c51b3a1d95d76b16600bbb80e99') throw Error('unverified engine');
+      const file='fishduel-release/engine-'+result.engine.slice(0,16)+'.pck';
       if (!/^[\w-]+\/[\w-]+\.pck$/.test(file)) throw Error('configuration');
       const link=await internal('/storage/v1/object/sign/'+file,{expiresIn:180});
       if(typeof link.signedURL!=='string'||!link.signedURL.startsWith('/object/sign/'+file+'?'))
