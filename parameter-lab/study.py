@@ -50,6 +50,9 @@ def params(values):
         if field == 'puffer_option':
             require(value in PUFFER_OPTIONS)
             continue
+        if field == 'spike_effect':
+            require(value in ('damage_only', 'poison_only'))
+            continue
         if field == 'guard_reduction':
             require(type(value) is int and value == 25)
             continue
@@ -155,7 +158,7 @@ def effective(values, card):
 
 def validate_cell(c, n, settings, engine=ENGINE):
     if 'puffer_option' in settings:
-        validate_spikes(c['spikes'], settings['puffer_option'])
+        validate_spikes(c['spikes'], settings['puffer_option'], settings.get('spike_effect'))
     pairs, totals = c['pairs'], c['totals']
     require(len(pairs) == n and all(type(x) is int and 0 <= x <= 4 for x in pairs))
     require(len(totals) == len(FIELDS) and all(type(x) is int and x >= 0 for x in totals))
@@ -170,10 +173,12 @@ def validate_cell(c, n, settings, engine=ENGINE):
     require(stacks >= 2*double and (not two or double))
 
 
-def validate_spikes(row, option):
+def validate_spikes(row, option, effect=None):
     require(len(row) == 3 and all(type(v) is int and v >= 0 for v in row))
     count, cents, over = row
     require(over <= count and (count > 0 or cents == 0))
+    if effect == 'poison_only':
+        require(cents == over == 0)
     if option == 'rush':
         require(count == 0)
     if option != 'guard_uncapped':
@@ -201,7 +206,7 @@ class Comparison:
                             (k.endswith('.puff_guard') and k != 'cooldown.puff_guard') for k in v)
                         for v in self.settings.values()))
         for v in self.settings.values():
-            if 'guard_reduction' in v or 'cooldown.puff_guard' in v:
+            if any(k in v for k in ('guard_reduction', 'cooldown.puff_guard', 'spike_effect')):
                 require(self.engine == TIDE24 and v.get('puffer_option') == 'guard_uncapped')
                 require(v.get('cooldown.puff_guard', 7) == 7)
         self.results = {a: [] for a in self.settings}
@@ -268,7 +273,7 @@ class Comparison:
                                          details=True, seconds=max(4, seconds))
                 cell = self.results[arm][i][self.names[j]]
                 if option:
-                    validate_spikes(result[4], option)
+                    validate_spikes(result[4], option, values.get('spike_effect'))
                     cell['spikes'] = [x+y for x,y in zip(cell['spikes'], result[4], strict=True)]
                 cell['pairs'][seed_idx] += metrics[0]
                 cell['totals'] = [x+y for x,y in zip(cell['totals'],metrics,strict=True)]

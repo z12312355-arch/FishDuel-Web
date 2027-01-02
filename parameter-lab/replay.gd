@@ -10,6 +10,7 @@ class Replay extends BattleSimulation:
 	var capped_attempts := 0
 	var spikes := 0
 	var spike_damage := 0.0
+	var spike_effect := ""
 	var over_ten := 0
 	var invalid := false
 	# One puffer per match. Read layers before the resolver can consume them.
@@ -71,6 +72,20 @@ class Replay extends BattleSimulation:
 				target.toxins.remove_at(i)
 
 	func _secondary(source: BattleCombatant, target: BattleCombatant, amount: float, spike: bool) -> float:
+		if spike and source.index == subject:
+			# In tide24 the spike return value is used only to gate guard poison.
+			if spike_effect == "damage_only":
+				super._secondary(source, target, amount, true)
+				return 0.0
+			if spike_effect == "poison_only":
+				if _pending_winner >= 0 or source.health <= 0.0 or target.health <= 0.0:
+					return 0.0
+				spikes += 1
+				# Probe the same shield and lethal thresholds without dealing damage.
+				var shield := target.ultimate_shield
+				var loss := amount - BattleUltimates.absorb(target, amount)
+				target.ultimate_shield = shield
+				return loss if loss > 0.0 and loss < target.health else 0.0
 		if not spike and source.index == subject and source.snapshot.species_id == FishSpecies.PUFFER:
 			if not is_equal_approx(amount, BattleConfig.PUFFER_POISON_DAMAGE):
 				invalid = true
@@ -109,6 +124,11 @@ class Replay extends BattleSimulation:
 		poison_seconds = int(values.get("poison_seconds", BattleConfig.PUFFER_POISON_TICKS))
 		per_layer = int(values.get("tide_per_layer", BattleConfig.PUFFER_TIDE_PER_LAYER))
 		var fish := a if side == 0 else b
+		if values.has("spike_effect"):
+			spike_effect = str(values.spike_effect)
+			if spike_effect not in ["damage_only", "poison_only"] or values.get("puffer_option") != "guard_uncapped":
+				invalid = true
+				return
 		if values.has("puffer_option"):
 			var option := str(values.puffer_option)
 			var rush := option == "rush"

@@ -1,31 +1,35 @@
 {
   "schema": 1,
-  "id": "puffer-guard-02",
+  "id": "puffer-effects-01",
   "referee": "tide24",
   "source": {
     "kind": "experiment",
-    "run": 51910748330,
+    "run": 51915276878,
     "attempt": 1,
-    "baseline": "C"
+    "baseline": "D"
   },
   "defaults": {
     "puffer_option": "guard_uncapped",
     "poison_damage": 3,
     "poison_seconds": 8,
     "tide_per_layer": 24,
-    "cooldown.toxic_beak": 5
+    "cooldown.toxic_beak": 5,
+    "cooldown.puff_guard": 7,
+    "guard_reduction": 25
   },
   "arms": {
     "A": {},
     "B": {
-      "cooldown.puff_guard": 7
+      "spike_effect": "damage_only"
     },
     "C": {
-      "guard_reduction": 25
+      "poison_damage": 2
     },
     "D": {
-      "cooldown.puff_guard": 7,
-      "guard_reduction": 25
+      "tide_per_layer": 16
+    },
+    "E": {
+      "spike_effect": "poison_only"
     }
   }
 }
